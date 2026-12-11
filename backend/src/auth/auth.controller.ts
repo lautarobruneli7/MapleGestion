@@ -1,11 +1,12 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { JwtGuard } from './jwt.guard';
+import { Public } from '../common/auth.guard';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  @Public()
   @Post('login')
   @HttpCode(200)
   login(@Body() body: { email?: string; password?: string }) {
@@ -14,7 +15,6 @@ export class AuthController {
   }
 
   @Get('me')
-  @UseGuards(JwtGuard)
   me(@Req() req: { auth: { sub: string } }) {
     return this.auth.findById(req.auth.sub);
   }

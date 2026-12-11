@@ -1,9 +1,17 @@
-import { StrictMode, ReactNode } from 'react';
+import { ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { AuthProvider, useAuth } from './auth';
-import { Home } from './pages/Home';
+import { ClientForm } from './pages/ClientForm';
+import { Clients } from './pages/Clients';
+import { Layout } from './pages/Layout';
 import { Login } from './pages/Login';
+import { Opportunities } from './pages/Opportunities';
+import { OpportunityDetail } from './pages/OpportunityDetail';
+import { OpportunityNew } from './pages/OpportunityNew';
+import { Orders } from './pages/Orders';
+import { Products } from './pages/Products';
+import { Settings } from './pages/Settings';
 import './styles.css';
 
 function Protected({ children }: { children: ReactNode }) {
@@ -20,8 +28,17 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route path="/" element={<Protected><Home /></Protected>} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route element={<Protected><Layout /></Protected>}>
+            <Route path="/presupuestos" element={<Opportunities />} />
+            <Route path="/presupuestos/nuevo" element={<OpportunityNew />} />
+            <Route path="/presupuestos/:id" element={<OpportunityDetail />} />
+            <Route path="/ordenes" element={<Orders />} />
+            <Route path="/clientes" element={<Clients />} />
+            <Route path="/clientes/:id" element={<ClientForm />} />
+            <Route path="/productos" element={<Products />} />
+            <Route path="/ajustes" element={<Settings />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/presupuestos" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

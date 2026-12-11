@@ -12,3 +12,61 @@ button:disabled { opacity: .5; cursor: default; }
 .shell header span { margin-left: auto; }
 .shell header button { background: #fff2; }
 .shell main { padding: 1.5rem; }
+
+/* ---------- Layout ---------- */
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+.shell .body { display: flex; flex: 1; }
+.shell nav { width: 200px; background: #1d2f4f; display: flex; flex-direction: column; padding: 1rem 0; }
+.shell nav small { color: #9fb0cc; padding: .25rem 1.25rem; text-transform: uppercase; font-size: .7rem; letter-spacing: .05em; }
+.shell nav a { color: #dfe7f5; text-decoration: none; padding: .55rem 1.25rem; }
+.shell nav a.active { background: #24508f; color: #fff; }
+.shell nav a:hover { background: #2a4675; }
+.shell main { flex: 1; padding: 1.25rem 1.5rem; overflow-x: auto; }
+
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .5rem 0 1rem; }
+.page-header h2 { margin: 0; }
+.page-header .actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+td.actions { white-space: nowrap; text-align: right; }
+td.actions > * + * { margin-left: .4rem; }
+td.actions .inline-form { display: inline-flex; }
+h3 { margin: 1.5rem 0 .5rem; }
+a { color: #24508f; }
+small { color: #5b6675; }
+
+table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px #0001; }
+th, td { text-align: left; padding: .55rem .75rem; border-bottom: 1px solid #e6e9ee; vertical-align: middle; font-size: .92rem; }
+th { background: #eef1f5; font-weight: 600; font-size: .8rem; text-transform: uppercase; color: #4a5565; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.empty { text-align: center; color: #7a8595; padding: 1.5rem; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover { background: #f6f8fb; }
+tr.inactive td { opacity: .55; }
+tr.priority { background: #fff8e6; }
+tr.editing input, tr.editing select { width: auto; max-width: 140px; }
+
+.badge { display: inline-block; color: #fff; font-size: .75rem; font-weight: 600; padding: .1rem .45rem; border-radius: 4px; white-space: nowrap; }
+.filters { display: flex; gap: .75rem; align-items: end; flex-wrap: wrap; margin-bottom: .75rem; }
+.filters > input { flex: 1; min-width: 240px; }
+.chips { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.chip { background: #e4e8ee; color: #1d2733; border-radius: 999px; padding: .3rem .8rem; }
+.chip.active { background: #24508f; color: #fff; }
+.pager { display: flex; gap: .75rem; align-items: center; justify-content: flex-end; margin-top: .75rem; }
+
+.card { background: #fff; border-radius: 6px; padding: 1rem 1.25rem; box-shadow: 0 1px 3px #0001; margin-bottom: 1rem; }
+.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .9rem 1.25rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .9rem 1.25rem; }
+.grid > div { display: flex; flex-direction: column; gap: .2rem; align-items: flex-start; }
+.full { grid-column: 1 / -1; }
+label.check { display: flex; flex-direction: row; gap: .4rem; align-items: center; }
+label.check input { width: auto; }
+select, textarea { padding: .5rem; border: 1px solid #c5ccd6; border-radius: 4px; font: inherit; background: #fff; }
+fieldset { border: 1px solid #dde2e8; border-radius: 6px; padding: .75rem; display: grid; gap: .5rem; }
+fieldset .row { display: flex; gap: .5rem; }
+.inline-form { display: flex; gap: .5rem; align-items: end; flex-wrap: wrap; }
+button.secondary { background: #e4e8ee; color: #1d2733; }
+button.link { background: none; color: #24508f; padding: 0; text-decoration: underline; }
+.picker { position: relative; }
+.picker ul { position: absolute; z-index: 5; left: 0; right: 0; margin: 0; padding: .25rem 0; list-style: none; background: #fff; border: 1px solid #c5ccd6; border-radius: 4px; box-shadow: 0 4px 12px #0002; }
+.picker li { padding: .35rem .6rem; }
+.picked { display: flex; gap: .75rem; align-items: center; padding: .5rem 0; font-weight: 600; }
+.ok { color: #2e8540; }
