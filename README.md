@@ -2,6 +2,9 @@
 
 Sistema propio de gestión. Backend NestJS + PostgreSQL (Drizzle ORM), frontend React (Vite).
 
+**Sitio y demo:** https://lautarobruneli7.github.io/MapleGestion/ (portada, documentación y una demo del
+frontend con datos ficticios que corre entera en el navegador).
+
 ## Requisitos
 
 - Node.js 22+
@@ -64,6 +67,22 @@ Todas las rutas (salvo login y health) requieren `Authorization: Bearer <token>`
 - Rechazar exige motivo; las cotizaciones abiertas quedan `denegado`. Cancelar las deja `omitido`.
 - Órdenes: los estados intermedios se pueden mover libremente; `entregado` solo desde `terminado`; `anulado` exige motivo. Entregadas y anuladas no cambian más.
 
+## GitHub Pages
+
+El workflow `.github/workflows/pages.yml` publica en cada push a `main`:
+
+- `site/`: portada y documentación, generadas desde `README.md` y `docs/*.md` (`node site/build.mjs`).
+- `/demo/`: el frontend compilado con `VITE_DEMO=true`. En ese modo `api()` no llama a la API sino a
+  `frontend/src/demo/mockApi.ts`, que replica los endpoints y las reglas del backend sobre datos ficticios
+  (`demo/seed.ts`) guardados en el `localStorage` del navegador. El build normal no incluye ese código.
+
+Si cambia una regla de negocio o un endpoint que usa el frontend, hay que reflejarlo en `mockApi.ts`
+para que la demo siga siendo fiel. Para probar la demo en local:
+
+```bash
+cd frontend && VITE_DEMO=true npm run dev
+```
+
 ## Estructura
 
 ```
@@ -75,8 +94,10 @@ backend/
   drizzle/       migraciones SQL generadas
 frontend/
   src/pages/     Login, Presupuestos, Órdenes, Clientes, Productos, Ajustes
+  src/demo/      backend simulado para la demo de GitHub Pages
 docs/
   especificacion-funcional.md
+site/            generador de la portada y docs de GitHub Pages
 ```
 
 Para cambiar el esquema: editar `backend/src/db/schema.ts`, `npm run db:generate` y `npm run db:migrate`.

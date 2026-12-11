@@ -1,6 +1,6 @@
-import { ReactNode, StrictMode } from 'react';
+import { lazy, ReactNode, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { AuthProvider, useAuth } from './auth';
 import { ClientForm } from './pages/ClientForm';
 import { Clients } from './pages/Clients';
@@ -14,6 +14,11 @@ import { Products } from './pages/Products';
 import { Settings } from './pages/Settings';
 import './styles.css';
 
+const DEMO = import.meta.env.VITE_DEMO === 'true';
+const DemoBanner = DEMO ? lazy(() => import('./demo/DemoBanner').then((m) => ({ default: m.DemoBanner }))) : null;
+// La demo se sirve como estático en GitHub Pages, que no reescribe rutas: ahí se usan URLs con #.
+const Router = DEMO ? HashRouter : BrowserRouter;
+
 function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const loc = useLocation();
@@ -24,8 +29,9 @@ function Protected({ children }: { children: ReactNode }) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    {DemoBanner && <Suspense><DemoBanner /></Suspense>}
     <AuthProvider>
-      <BrowserRouter>
+      <Router>
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route element={<Protected><Layout /></Protected>}>
@@ -40,7 +46,7 @@ createRoot(document.getElementById('root')!).render(
           </Route>
           <Route path="*" element={<Navigate to="/presupuestos" replace />} />
         </Routes>
-      </BrowserRouter>
+      </Router>
     </AuthProvider>
   </StrictMode>,
 );
