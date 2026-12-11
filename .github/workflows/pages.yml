@@ -1,0 +1,66 @@
+name: GitHub Pages
+
+# Publica la portada, la documentación y la demo del frontend (con backend simulado en el navegador).
+on:
+  push:
+    branches: [main]
+    paths: ['frontend/**', 'site/**', 'docs/**', 'README.md', '.github/workflows/pages.yml']
+  pull_request:
+    paths: ['frontend/**', 'site/**', 'docs/**', 'README.md', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            site/package-lock.json
+
+      - name: Portada y documentación
+        working-directory: site
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          BASE_PATH: /${{ github.event.repository.name }}/
+        run: |
+          npm ci
+          node build.mjs --out ../_site
+
+      - name: Demo del frontend
+        working-directory: frontend
+        env:
+          VITE_DEMO: 'true'
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npx vite build --base ./ --outDir ../_site/demo --emptyOutDir
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

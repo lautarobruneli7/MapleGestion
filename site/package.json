@@ -1,0 +1,13 @@
+{
+  "name": "gestion-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Genera el sitio estático de GitHub Pages (portada + documentación) a partir de los .md del repo",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "marked": "^18.4.1"
+  }
+}
