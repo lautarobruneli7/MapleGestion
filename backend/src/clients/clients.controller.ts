@@ -17,7 +17,10 @@ const clientBody = z.object({
   mobile: optText,
   address: optText,
   origin: z.enum(['vendedor', 'meta', 'linkedin', 'email', 'tiktok', 'recomendacion', 'web', 'otros']).default('vendedor'),
-  sellerId: z.string().uuid().optional().nullable(),
+  sellerId: z.string().uuid().optional().nullable().or(z.literal('')).transform((v) => v || null),
+  ivaCondition: z.coerce.number().int().default(5),
+  commissionAgentId: z.union([z.null(), z.literal(''), z.coerce.number().int().positive()]).optional().transform((v) => (v ? v : null)),
+  paymentMethodId: z.union([z.null(), z.literal(''), z.coerce.number().int().positive()]).optional().transform((v) => (v ? v : null)),
   active: z.boolean().default(true),
   notes: optText,
 });

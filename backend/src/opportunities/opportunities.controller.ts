@@ -23,6 +23,8 @@ const oppBody = z.object({
   contactId: z.coerce.number().int().positive().optional().nullable().transform((v) => v ?? null),
   productId: z.coerce.number().int().positive(),
   responsibleId: z.string().uuid().optional().nullable().transform((v) => v ?? null),
+  quoteTypeId: z.union([z.null(), z.literal(''), z.coerce.number().int().positive()]).optional().transform((v) => (v ? v : null)),
+  paymentMethodId: z.union([z.null(), z.literal(''), z.coerce.number().int().positive()]).optional().transform((v) => (v ? v : null)),
   description: optText,
   reference: optText,
   notes: optText,

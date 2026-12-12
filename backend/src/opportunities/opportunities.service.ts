@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, gte, ilike, inArray, lt, or, SQL, sql } from
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../db/client';
 import { DB } from '../db/db.module';
-import { clients, contacts, opportunities, orders, products, quotes, rejectionReasons, users, Quote } from '../db/schema';
+import { clients, commissionAgents, commissions, contacts, opportunities, orders, products, quotes, rejectionReasons, users, Quote } from '../db/schema';
 
 export const OPEN_OPPORTUNITY = ['pendiente', 'enviada'] as const;
 const EDITABLE_QUOTE = ['borrador', 'cotizado', 'enviado'] as const;
@@ -13,6 +13,8 @@ export type OpportunityInput = {
   contactId: number | null;
   productId: number;
   responsibleId: string | null;
+  quoteTypeId?: number | null;
+  paymentMethodId?: number | null;
   description: string | null;
   reference: string | null;
   notes: string | null;
@@ -300,8 +302,26 @@ export class OpportunitiesService {
           createdById: userId,
         })
         .returning();
+      await this.createCommissions(tx, order, o.responsibleId, o.clientId);
       return order;
     });
+  }
+
+  /** Genera la comisión del vendedor responsable y, si el cliente tiene uno, del comisionista externo. */
+  private async createCommissions(tx: Tx, order: typeof orders.$inferSelect, sellerId: string | null, clientId: number) {
+    const base = Number(order.amount);
+    const rows: (typeof commissions.$inferInsert)[] = [];
+    if (sellerId) {
+      const [s] = await tx.select({ pct: users.commissionPct }).from(users).where(eq(users.id, sellerId));
+      if (s && Number(s.pct) > 0) rows.push({ orderId: order.id, userId: sellerId, baseAmount: order.amount, pct: s.pct, amount: ((base * Number(s.pct)) / 100).toFixed(2), currency: order.currency });
+    }
+    const [c] = await tx
+      .select({ agentId: commissionAgents.id, pct: commissionAgents.commissionPct })
+      .from(clients)
+      .innerJoin(commissionAgents, eq(commissionAgents.id, clients.commissionAgentId))
+      .where(eq(clients.id, clientId));
+    if (c && Number(c.pct) > 0) rows.push({ orderId: order.id, agentId: c.agentId, baseAmount: order.amount, pct: c.pct, amount: ((base * Number(c.pct)) / 100).toFixed(2), currency: order.currency });
+    if (rows.length) await tx.insert(commissions).values(rows);
   }
 
   async deny(id: number, reasonId: number) {

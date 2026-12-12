@@ -1,0 +1,40 @@
+import { CallHandler, ExecutionContext, Inject, Injectable, NestInterceptor } from '@nestjs/common';
+import { catchError, tap, throwError } from 'rxjs';
+import type { Db } from '../db/client';
+import { DB } from '../db/db.module';
+import { auditLog } from '../db/schema';
+import { EventBus } from './events';
+
+const SECRET = /pass(word)?/i;
+const redact = (body: unknown): unknown => {
+  if (!body || typeof body !== 'object') return body ?? null;
+  return Object.fromEntries(Object.entries(body).map(([k, v]) => [k, SECRET.test(k) ? '***' : v]));
+};
+
+/** Registra cada operación de escritura en la auditoría y avisa por tiempo real. */
+@Injectable()
+export class AuditInterceptor implements NestInterceptor {
+  constructor(@Inject(DB) private readonly db: Db, private readonly bus: EventBus) {}
+
+  intercept(ctx: ExecutionContext, next: CallHandler) {
+    const req = ctx.switchToHttp().getRequest();
+    if (req.method === 'GET') return next.handle();
+    const path: string = req.originalUrl.split('?')[0].replace(/^\/api/, '');
+    const write = (status: number) =>
+      this.db
+        .insert(auditLog)
+        .values({ userId: req.auth?.sub ?? null, method: req.method, path, status, payload: redact(req.body) as object })
+        .catch(() => undefined);
+    return next.handle().pipe(
+      tap(() => {
+        write(ctx.switchToHttp().getResponse().statusCode);
+        const topic = path.split('/').filter(Boolean)[0];
+        this.bus.emit({ topic: `changed:${topic}`, data: { path, by: req.auth?.sub } });
+      }),
+      catchError((err) => {
+        write(err?.status ?? 500);
+        return throwError(() => err);
+      }),
+    );
+  }
+}
