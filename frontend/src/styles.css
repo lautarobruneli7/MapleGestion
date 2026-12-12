@@ -136,3 +136,12 @@ td.sign { min-width: 140px; }
   body { background: #fff; }
   .label { break-inside: avoid; }
 }
+
+/* ---------- Cotizador ---------- */
+a.button { display: inline-block; padding: .55rem 1rem; border-radius: 4px; background: #24508f; color: #fff; text-decoration: none; }
+a.button.secondary { background: #e4e8ee; color: #1d2733; }
+details summary { cursor: pointer; color: #24508f; margin-bottom: .6rem; }
+.proc-row { display: grid; grid-template-columns: 2fr 2fr repeat(2, 90px) 120px repeat(2, 100px) auto; gap: .4rem; align-items: end; }
+.proc-row label { font-size: .75rem; }
+.proc-row input, .proc-row select { width: 100%; }
+table.breakdown { box-shadow: none; background: #fafbfc; }

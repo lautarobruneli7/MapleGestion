@@ -69,6 +69,7 @@ export function OpportunityDetail() {
     <>
       <PageHeader title={`Presupuesto Nº ${o.id}`}>
         <Link to="/presupuestos">Volver</Link>
+        {open && <Link className="button secondary" to={`/comercial/cotizador?presupuesto=${o.id}`}>Cotizar por costos</Link>}
         {open && <button onClick={() => setMail({ recipients: (o.contact as { email?: string } | null)?.email ?? (o.client as { email?: string }).email ?? '', subject: `Cotización Nº ${o.id} - ${o.product.name}`, message: '' })}>Enviar por email</button>}
         {open && <button className="secondary" onClick={() => run(() => call('/send'))}>Marcar como enviado</button>}
         {open && <button className="secondary" onClick={() => setDenying(true)}>Rechazar</button>}

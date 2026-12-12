@@ -4,6 +4,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module';
 import { CalidadModule } from './calidad/calidad';
 import { ComercialModule } from './comercial.module';
+import { CotizadorModule } from './cotizador/cotizador';
 import { AuditInterceptor } from './common/audit.interceptor';
 import { AuthGuard } from './common/auth.guard';
 import { EventsModule } from './common/events';
@@ -18,7 +19,7 @@ import { StockModule } from './stock/stock';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }), DbModule, AuthModule, EventsModule, SistemaModule,
-    ComercialModule, RecursosModule, StockModule, ProduccionModule, CalidadModule, ExpedicionModule,
+    ComercialModule, RecursosModule, StockModule, ProduccionModule, CalidadModule, ExpedicionModule, CotizadorModule,
   ],
   controllers: [HealthController],
   providers: [

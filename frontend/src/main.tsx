@@ -13,6 +13,7 @@ import { Orders } from './pages/Orders';
 import { Products } from './pages/Products';
 import * as C from './pages/catalogs';
 import { Commissions } from './pages/comercial/Commissions';
+import { Quoter } from './pages/comercial/Quoter';
 import { QuoteEmails } from './pages/comercial/QuoteEmails';
 import { Stats } from './pages/comercial/Stats';
 import { Templates } from './pages/comercial/Templates';
@@ -66,6 +67,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/clientes/:id" element={<ClientForm />} />
             <Route path="/productos" element={<Products />} />
             <Route path="/ajustes" element={<Navigate to="/sistema/configuracion" replace />} />
+            <Route path="/comercial/cotizador" element={<Quoter />} />
             <Route path="/comercial/plantillas" element={<Templates />} />
             <Route path="/comercial/envios" element={<QuoteEmails />} />
             <Route path="/comercial/comisiones" element={<Commissions />} />

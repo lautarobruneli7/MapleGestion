@@ -32,6 +32,12 @@ export function GeneralSettings() {
         <FieldInput field={{ name: 'quoteValidityDays', label: 'Validez de las cotizaciones (días)', type: 'number', required: true }} value={form.quoteValidityDays} onChange={set('quoteValidityDays')} />
         <FieldInput field={{ name: 'usdRate', label: 'Cotización del dólar', type: 'money', required: true }} value={form.usdRate} onChange={set('usdRate')} />
         <FieldInput field={{ name: 'invoicePointOfSale', label: 'Punto de venta ARCA', type: 'number', required: true }} value={form.invoicePointOfSale} onChange={set('invoicePointOfSale')} />
+        <h3 className="full">Cotizador</h3>
+        <FieldInput field={{ name: 'quoterBleedMm', label: 'Sangrado por lado (mm)', type: 'number', required: true }} value={form.quoterBleedMm} onChange={set('quoterBleedMm')} />
+        <FieldInput field={{ name: 'quoterGripperMm', label: 'Pinza (mm)', type: 'number', required: true }} value={form.quoterGripperMm} onChange={set('quoterGripperMm')} />
+        <FieldInput field={{ name: 'quoterMarginMm', label: 'Margen de pliego (mm)', type: 'number', required: true }} value={form.quoterMarginMm} onChange={set('quoterMarginMm')} />
+        <FieldInput field={{ name: 'quoterSetupSheets', label: 'Hojas de arranque por pasada', type: 'number', required: true }} value={form.quoterSetupSheets} onChange={set('quoterSetupSheets')} />
+        <FieldInput field={{ name: 'quoterWastePct', label: 'Demasía de tiraje %', type: 'pct', required: true }} value={form.quoterWastePct} onChange={set('quoterWastePct')} />
         <ErrorMsg error={act.error} />
         {user?.role === 'admin'
           ? <div className="full"><button disabled={act.busy}>Guardar</button> {saved && <span className="hint">Guardado.</span>}</div>

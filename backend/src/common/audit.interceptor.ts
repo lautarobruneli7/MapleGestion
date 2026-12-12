@@ -6,6 +6,7 @@ import { auditLog } from '../db/schema';
 import { EventBus } from './events';
 
 const SECRET = /pass(word)?/i;
+const READ_ONLY_POSTS = new Set(['/quoter/calculate']);
 const redact = (body: unknown): unknown => {
   if (!body || typeof body !== 'object') return body ?? null;
   return Object.fromEntries(Object.entries(body).map(([k, v]) => [k, SECRET.test(k) ? '***' : v]));
@@ -18,8 +19,9 @@ export class AuditInterceptor implements NestInterceptor {
 
   intercept(ctx: ExecutionContext, next: CallHandler) {
     const req = ctx.switchToHttp().getRequest();
-    if (req.method === 'GET') return next.handle();
     const path: string = req.originalUrl.split('?')[0].replace(/^\/api/, '');
+    // Lecturas y cálculos que no modifican datos no se auditan.
+    if (req.method === 'GET' || READ_ONLY_POSTS.has(path)) return next.handle();
     const write = (status: number) =>
       this.db
         .insert(auditLog)

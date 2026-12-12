@@ -63,6 +63,7 @@ Módulos agregados (todos los listados aceptan `page`, `rows` y filtros propios;
 | Módulo | Rutas |
 |--------|-------|
 | Comercial | `/api/payment-methods`, `/api/quote-types` (márgenes del cotizador), `/api/commission-agents`, `/api/quote-templates`, `POST /api/opportunities/:id/email`, `/api/quote-emails` (+ `/:id/remind`), `/api/commissions` (+ `POST /settle`), `/api/stats/commercial` |
+| Cotizador | `POST /api/quoter/calculate` (cálculo sin guardar; el resultado se carga en las cotizaciones del presupuesto) |
 | Público | `GET /api/public/quotes/:token`, `POST /api/public/quotes/:token/respond` (el cliente aprueba, rechaza o consulta desde el link del email; no requiere sesión) |
 | Recursos | `/api/sectors`, `/api/areas`, `/api/machines`, `/api/dies` (troqueles), `/api/cylinders` |
 | Stock | `/api/items` (stock, reservado y disponible; `low=true` bajo mínimo), `/api/warehouses`, `/api/suppliers`, `POST /api/stock/receipts` (ingreso con lote), `POST /api/stock/movements` (ajuste, egreso, transferencia), `/api/requisitions` (+ `/:id/confirmar|pedir|consumir|anular`) |
@@ -82,6 +83,13 @@ Módulos agregados (todos los listados aceptan `page`, `rows` y filtros propios;
 - Órdenes: los estados intermedios se pueden mover libremente; `entregado` solo desde `terminado`; `anulado` exige motivo. Entregadas y anuladas no cambian más.
 
 ## Reglas de los demás módulos
+
+- **Cotizador automático:** a partir del formato final, colores frente/dorso, máquina, papel, chapa, troquel, procesos y extras:
+  1. prueba los cortes de la hoja de papel (1×1, 1×2, 2×2…) que entran en el formato máximo de la máquina y calcula las poses por pliego descontando sangrado, pinza y márgenes (con troquel, mandan sus poses);
+  2. pliegos = cantidad / poses + demasía (hojas de arranque por pasada + % de tiraje); hojas = pliegos / pliegos por hoja;
+  3. costea materiales (hojas y chapas, con conversión de moneda), impresión (preparación + tiraje por costo hora, y clicks en digital), procesos (tiempo de máquina o área, costo por unidad, costo fijo) y extras;
+  4. aplica los márgenes por rubro del tipo de cotización y el margen general, y se queda con el corte más barato.
+  Los valores por defecto (sangrado, pinza, margen, arranque, demasía) están en Configuración.
 
 - **Stock:** el stock es la suma de movimientos por depósito. Un suministro (material de una orden) se reserva solo si hay disponible; consumir descuenta del depósito y nunca deja stock negativo.
 - **Producción:** cada orden se divide en tickets por sector y máquina. Al empezar un ticket desde "Mi trabajo" se abre una sesión de tiempo (una por usuario; empezar otra pausa la anterior). Con algún ticket iniciado la orden pasa a `en_produccion`; con todos terminados, a `terminado` y se avisa al responsable.

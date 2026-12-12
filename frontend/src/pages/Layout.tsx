@@ -9,7 +9,7 @@ const NAV: { title: string; items: Item[] }[] = [
   {
     title: 'Comercial',
     items: [
-      ['/presupuestos', 'Presupuestos'], ['/ordenes', 'Órdenes'], ['/clientes', 'Clientes'], ['/productos', 'Productos'],
+      ['/presupuestos', 'Presupuestos'], ['/ordenes', 'Órdenes'], ['/clientes', 'Clientes'], ['/productos', 'Productos'], ['/comercial/cotizador', 'Cotizador'],
       ['/comercial/plantillas', 'Plantillas'], ['/comercial/envios', 'Envíos por email'], ['/comercial/comisiones', 'Comisiones'],
       ['/comercial/estadisticas', 'Estadísticas'],
     ],

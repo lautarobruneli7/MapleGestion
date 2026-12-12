@@ -39,6 +39,12 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   usdRate: 1000,
   invoicePointOfSale: 1,
   companyIvaCondition: 'RI',
+  // Valores por defecto del cotizador
+  quoterBleedMm: 3,
+  quoterGripperMm: 10,
+  quoterMarginMm: 5,
+  quoterSetupSheets: 50,
+  quoterWastePct: 3,
 };
 
 @Controller()
@@ -121,6 +127,11 @@ export class SistemaController {
         quoteValidityDays: z.coerce.number().int().min(1).max(365), usdRate: z.coerce.number().positive(),
         invoicePointOfSale: z.coerce.number().int().min(1),
         companyIvaCondition: z.enum(['RI', 'MONO', 'EXENTO']).default('RI'),
+        quoterBleedMm: z.coerce.number().min(0).max(50).default(3),
+        quoterGripperMm: z.coerce.number().min(0).max(100).default(10),
+        quoterMarginMm: z.coerce.number().min(0).max(100).default(5),
+        quoterSetupSheets: z.coerce.number().int().min(0).max(5000).default(50),
+        quoterWastePct: z.coerce.number().min(0).max(100).default(3),
       }),
       body,
     );
