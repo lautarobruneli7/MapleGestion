@@ -4,9 +4,17 @@ import { api } from '../api';
 import { ErrorMsg, PageHeader } from '../components/ui';
 import { useResource } from '../hooks';
 import { Client, Contact, Seller } from '../types';
+import { FieldInput } from '../components/CatalogPage';
+
+/** Condición frente al IVA del receptor, con los códigos de ARCA (obligatoria en la factura electrónica). */
+export const IVA_CONDITIONS = [
+  [1, 'IVA Responsable Inscripto'], [4, 'IVA Sujeto Exento'], [5, 'Consumidor Final'], [6, 'Responsable Monotributo'],
+  [7, 'Sujeto No Categorizado'], [8, 'Proveedor del Exterior'], [9, 'Cliente del Exterior'], [10, 'IVA Liberado - Ley 19.640'],
+  [13, 'Monotributista Social'], [15, 'IVA No Alcanzado'], [16, 'Monotributo Trabajador Independiente Promovido'],
+].map(([value, label]) => ({ value: String(value), label: String(label) }));
 
 const ORIGINS = { vendedor: 'Vendedor', meta: 'Meta', linkedin: 'LinkedIn', email: 'Email', tiktok: 'TikTok', recomendacion: 'Recomendación', web: 'Web', otros: 'Otros' };
-const empty = { type: 'contacto', name: '', legalName: '', docType: '', docNumber: '', email: '', phone: '', mobile: '', address: '', origin: 'vendedor', sellerId: '', active: true, notes: '' };
+const empty = { type: 'contacto', name: '', legalName: '', docType: '', docNumber: '', email: '', phone: '', mobile: '', address: '', origin: 'vendedor', sellerId: '', active: true, notes: '', ivaCondition: '5', commissionAgentId: '', paymentMethodId: '' };
 const emptyContact = { name: '', position: '', email: '', phone: '', isDefault: false, active: true };
 
 export function ClientForm() {
@@ -35,7 +43,7 @@ export function ClientForm() {
     e.preventDefault();
     setError('');
     try {
-      const payload = JSON.stringify({ ...form, sellerId: form.sellerId || null });
+      const payload = JSON.stringify({ ...form, sellerId: form.sellerId || null, commissionAgentId: form.commissionAgentId || null, paymentMethodId: form.paymentMethodId || null });
       const c = await api<Client>(isNew ? '/clients' : `/clients/${id}`, { method: isNew ? 'POST' : 'PUT', body: payload });
       if (isNew) navigate(`/clientes/${c.id}`, { replace: true });
       else { setSaved(true); client.reload(); }
@@ -75,6 +83,9 @@ export function ClientForm() {
         <label>Teléfono<input {...field('phone')} /></label>
         <label>Celular<input {...field('mobile')} /></label>
         <label>Dirección<input {...field('address')} /></label>
+        <FieldInput field={{ name: 'ivaCondition', label: 'Condición frente al IVA', type: 'select', options: IVA_CONDITIONS, required: true }} value={String(form.ivaCondition)} onChange={(v) => { setForm({ ...form, ivaCondition: v }); setSaved(false); }} />
+        <FieldInput field={{ name: 'paymentMethodId', label: 'Forma de pago habitual', type: 'select' }} source="/payment-methods?active=true" value={String(form.paymentMethodId)} onChange={(v) => { setForm({ ...form, paymentMethodId: v }); setSaved(false); }} />
+        <FieldInput field={{ name: 'commissionAgentId', label: 'Comisionista', type: 'select' }} source="/commission-agents?active=true" value={String(form.commissionAgentId)} onChange={(v) => { setForm({ ...form, commissionAgentId: v }); setSaved(false); }} />
         <label>Origen
           <select {...field('origin')}>{Object.entries(ORIGINS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
         </label>

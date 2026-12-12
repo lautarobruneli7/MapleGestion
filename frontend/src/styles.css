@@ -74,3 +74,65 @@ button.link { background: none; color: #24508f; padding: 0; text-decoration: und
 /* ---------- Modo demo ---------- */
 .demo-banner { display: flex; align-items: center; justify-content: center; gap: 1rem; padding: .45rem 1rem; background: #fff4d6; color: #5c4400; border-bottom: 1px solid #f0d58c; font-size: .85rem; }
 .demo-banner button { padding: .25rem .7rem; background: #8a6500; font-size: .8rem; }
+
+/* ---------- Módulos ---------- */
+.shell header .bell { margin-left: auto; }
+.shell header a.user { color: #fff; text-decoration: none; }
+.shell nav { overflow-y: auto; }
+.shell nav .nav-group { display: flex; flex-direction: column; margin-bottom: .6rem; }
+.shell nav a { padding: .4rem 1.25rem; font-size: .92rem; }
+.hint { color: #5b6675; font-size: .9rem; }
+.warn { color: #b42318; }
+p.warn { background: #fef3f2; border: 1px solid #fecdca; padding: .6rem .8rem; border-radius: 4px; }
+td.warn { font-weight: 600; }
+.tabs { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.tabs button { background: #e4e8ee; color: #1d2733; padding: .35rem .8rem; border-radius: 999px; font-size: .85rem; }
+.tabs button.on { background: #24508f; color: #fff; }
+.chip { display: inline-block; font-size: .75rem; margin-left: .4rem; padding: .1rem .55rem; }
+.chip.over { background: #fee4e2; color: #b42318; }
+.two-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.kpis > div { background: #fff; border-radius: 6px; padding: .8rem 1rem; box-shadow: 0 1px 3px #0001; display: flex; flex-direction: column; gap: .2rem; }
+.kpis strong { font-size: 1.35rem; }
+.bar-row { display: grid; grid-template-columns: 160px 1fr 140px; gap: .6rem; align-items: center; margin: .35rem 0; font-size: .9rem; }
+.bar { height: 14px; border-radius: 3px; background: #3b63d6; min-width: 2px; }
+.comments { margin-top: 1.5rem; }
+.comments ul { list-style: none; padding: 0; margin: 0 0 .75rem; display: grid; gap: .5rem; }
+.comments li { background: #fff; border-radius: 6px; padding: .6rem .8rem; box-shadow: 0 1px 3px #0001; }
+.comments form { display: flex; gap: .5rem; }
+.comments textarea { flex: 1; }
+.public { max-width: 820px; margin: 2rem auto; padding: 0 1rem; }
+.actions-row { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1rem 0; }
+.plan-group h3 { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem; }
+.session { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+.session > div { display: flex; flex-direction: column; flex: 1; }
+.session.running { border-left: 5px solid #2e8540; }
+.timer { font-variant-numeric: tabular-nums; font-size: 1.6rem; font-weight: 700; color: #2e8540; }
+.session input { width: 150px; }
+tr.current { background: #ecfdf3; }
+.inline { display: flex; gap: .5rem; align-items: center; margin: .35rem 0; }
+.inline input { width: 120px; }
+.bell { position: relative; }
+.bell > button { background: #fff2; padding: .35rem .6rem; position: relative; }
+.bell .count { position: absolute; top: -6px; right: -6px; background: #d92d20; color: #fff; border-radius: 999px; font-size: .7rem; padding: 0 .35rem; }
+.bell .dropdown { position: absolute; right: 0; top: 2.4rem; width: 340px; background: #fff; color: #1d2733; border-radius: 6px; box-shadow: 0 6px 24px #0003; z-index: 20; padding: .4rem; }
+.bell .item { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; width: 100%; background: none; color: inherit; text-align: left; padding: .5rem; border-radius: 4px; }
+.bell .item:hover { background: #f4f5f7; }
+.bell .item.unread { background: #eef4ff; }
+.bell .dropdown-foot { display: flex; justify-content: space-between; align-items: center; padding: .4rem .5rem 0; }
+.bell .empty { padding: 1rem; text-align: center; color: #7a8595; }
+pre { margin: 0; font-size: .8rem; white-space: pre-wrap; }
+.labels { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+.labels .no-print { grid-column: 1 / -1; }
+.label { border: 2px dashed #1d2733; background: #fff; padding: 1rem; display: flex; flex-direction: column; gap: .3rem; font-size: 1rem; }
+.label strong { font-size: 1.2rem; }
+td.sign { min-width: 140px; }
+.invoice table { box-shadow: none; margin-top: 1rem; }
+.invoice tfoot td { border-bottom: 0; }
+
+@media print {
+  .shell header, .shell nav, .no-print, .page-header .actions, .demo-banner { display: none !important; }
+  .shell main { padding: 0; }
+  body { background: #fff; }
+  .label { break-inside: avoid; }
+}

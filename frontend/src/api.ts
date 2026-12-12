@@ -20,5 +20,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   if (res.status === 401) setToken(null);
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? `Error ${res.status}`);
-  return res.json();
+  // Un endpoint que devuelve null responde con cuerpo vacío.
+  const text = await res.text();
+  return (text ? JSON.parse(text) : null) as T;
 }

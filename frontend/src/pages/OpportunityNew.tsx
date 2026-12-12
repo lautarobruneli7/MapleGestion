@@ -1,5 +1,7 @@
-import { FormEvent, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { FormEvent, useEffect, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { FieldInput } from '../components/CatalogPage';
+import type { Template } from './comercial/Templates';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import { ClientPicker } from '../components/ClientPicker';
@@ -15,8 +17,17 @@ export function OpportunityNew() {
   const products = useResource<Paged<Product>>('/products?rows=200');
   const sellers = useResource<Seller[]>('/sellers');
   const [client, setClient] = useState<Client | null>(null);
-  const [form, setForm] = useState({ contactId: '', productId: '', responsibleId: user?.id ?? '', description: '', reference: '', notes: '' });
+  const [form, setForm] = useState({ contactId: '', productId: '', responsibleId: user?.id ?? '', description: '', reference: '', notes: '', quoteTypeId: '', paymentMethodId: '' });
   const [quotes, setQuotes] = useState<QuoteRow[]>([{ quantity: '', amount: '', currency: 'ARS' }]);
+  const [params] = useSearchParams();
+  const template = useResource<Template>(params.get('plantilla') ? `/quote-templates/${params.get('plantilla')}` : null);
+  // Al venir desde una plantilla se precargan producto, textos y cantidades.
+  useEffect(() => {
+    const t = template.data;
+    if (!t) return;
+    setForm((f) => ({ ...f, productId: String(t.productId), description: t.description ?? '', notes: t.notes ?? '' }));
+    if (t.items.length) setQuotes(t.items.map((i) => ({ quantity: String(i.quantity), amount: i.amount ?? '', currency: i.currency })));
+  }, [template.data]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -37,6 +48,8 @@ export function OpportunityNew() {
           description: form.description,
           reference: form.reference,
           notes: form.notes,
+          quoteTypeId: form.quoteTypeId || null,
+          paymentMethodId: form.paymentMethodId || (client?.paymentMethodId ?? null),
           quotes: quotes.filter((q) => q.quantity).map((q) => ({ quantity: Number(q.quantity), amount: q.amount === '' ? null : Number(q.amount), currency: q.currency })),
         }),
       });
@@ -49,7 +62,7 @@ export function OpportunityNew() {
 
   return (
     <>
-      <PageHeader title="Nuevo presupuesto"><Link to="/presupuestos">Volver</Link></PageHeader>
+      <PageHeader title={template.data ? `Nuevo presupuesto desde "${template.data.name}"` : 'Nuevo presupuesto'}><Link to="/presupuestos">Volver</Link></PageHeader>
       <form className="card form" onSubmit={submit}>
         <label>Cliente *<ClientPicker value={client} onChange={(c) => { setClient(c); setForm({ ...form, contactId: '' }); }} /></label>
         {client?.contacts && client.contacts.length > 0 && (
@@ -71,6 +84,8 @@ export function OpportunityNew() {
             {sellers.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </label>
+        <FieldInput field={{ name: 'quoteTypeId', label: 'Tipo de cotización', type: 'select' }} source="/quote-types?active=true" value={form.quoteTypeId} onChange={(v) => setForm({ ...form, quoteTypeId: v })} />
+        <FieldInput field={{ name: 'paymentMethodId', label: 'Forma de pago', type: 'select' }} source="/payment-methods?active=true" value={form.paymentMethodId} onChange={(v) => setForm({ ...form, paymentMethodId: v })} />
         <label>Descripción<input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></label>
         <label>Referencia<input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></label>
         <label className="full">Notas<textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></label>

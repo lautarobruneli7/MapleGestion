@@ -3,6 +3,7 @@
  * Replica los endpoints y las reglas de negocio de backend/src, sobre datos guardados en el navegador.
  * Si cambian las reglas del backend, hay que reflejarlas acá para que la demo no mienta.
  */
+import { genericApi } from './generic';
 import { DEMO_USER } from './seed';
 import { DClient, DemoDb, DOpportunity, DQuote, load, nextId, save } from './store';
 
@@ -213,7 +214,10 @@ const routes: [string, RegExp, Handler][] = [
   }],
 
   ['GET', /^\/sellers$/, ({ db }) => db.users.filter((u) => u.active).map(({ id, name, email }) => ({ id, name, email })).sort((a, b) => a.name.localeCompare(b.name))],
-  ['GET', /^\/rejection-reasons$/, ({ db }) => [...db.reasons].sort((a, b) => a.name.localeCompare(b.name))],
+  ['GET', /^\/rejection-reasons$/, ({ db, query }) => {
+    const items = [...db.reasons].filter((r) => query.get('active') !== 'true' || r.active).sort((a, b) => a.name.localeCompare(b.name));
+    return { items, total: items.length };
+  }],
   ['POST', /^\/rejection-reasons$/, ({ db, body }) => {
     const r = { id: nextId(db, 'reasons'), name: required(body.name, 'name'), active: body.active !== false };
     db.reasons.push(r);
@@ -366,9 +370,9 @@ export async function mockApi<T>(path: string, init: RequestInit = {}): Promise<
   const url = new URL(path, 'http://demo.local');
   const route = routes.find(([m, re]) => m === method && re.test(url.pathname));
   await new Promise((r) => setTimeout(r, 120)); // latencia mínima para que se vean los estados de carga
-  if (!route) throw new Error(`Error 404: ${method} ${url.pathname} no existe en la demo`);
-  const db = load();
   const body = typeof init.body === 'string' && init.body ? (JSON.parse(init.body) as Body) : {};
+  if (!route) return structuredClone(genericApi(method, url, body)) as T;
+  const db = load();
   const result = route[2]({ db, params: url.pathname.match(route[1])!.slice(1), query: url.searchParams, body });
   if (method !== 'GET') save(db);
   return structuredClone(result) as T;

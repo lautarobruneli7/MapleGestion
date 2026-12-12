@@ -58,14 +58,37 @@ Todas las rutas (salvo login y health) requieren `Authorization: Bearer <token>`
 | GET/PUT | `/api/orders`, `/api/orders/:id` | Órdenes |
 | PATCH | `/api/orders/:id/status` | Cambio de estado (anular exige motivo) |
 
+Módulos agregados (todos los listados aceptan `page`, `rows` y filtros propios; los ABM estándar soportan `search` y `active`):
+
+| Módulo | Rutas |
+|--------|-------|
+| Comercial | `/api/payment-methods`, `/api/quote-types` (márgenes del cotizador), `/api/commission-agents`, `/api/quote-templates`, `POST /api/opportunities/:id/email`, `/api/quote-emails` (+ `/:id/remind`), `/api/commissions` (+ `POST /settle`), `/api/stats/commercial` |
+| Público | `GET /api/public/quotes/:token`, `POST /api/public/quotes/:token/respond` (el cliente aprueba, rechaza o consulta desde el link del email; no requiere sesión) |
+| Recursos | `/api/sectors`, `/api/areas`, `/api/machines`, `/api/dies` (troqueles), `/api/cylinders` |
+| Stock | `/api/items` (stock, reservado y disponible; `low=true` bajo mínimo), `/api/warehouses`, `/api/suppliers`, `POST /api/stock/receipts` (ingreso con lote), `POST /api/stock/movements` (ajuste, egreso, transferencia), `/api/requisitions` (+ `/:id/confirmar|pedir|consumir|anular`) |
+| Producción | `/api/tickets` (+ `reorder`, `/:id/cancel`, `/:id/finish`), `/api/planning`, `/api/my-work`, `/api/sessions` (+ `current`, `start`, `stop`), `/api/job-profiles`, `/api/routine-tasks` |
+| Calidad | `/api/incidents` (+ `/:id/status`), `/api/supplier-claims` (+ `/:id/status`) |
+| Expedición | `/api/shipments` (+ `pending-orders`, `route`, `/:id/status`), `/api/invoices` (+ `arca-status`, `/:id/authorize`, `/:id/cancel`) |
+| Sistema | `/api/users`, `/api/me/password`, `/api/me/job-profiles`, `/api/settings`, `/api/comments/:entity/:id`, `/api/notifications` (+ `read`), `/api/audit`, `GET /api/events?token=` (tiempo real por SSE) |
+
 ## Reglas del módulo comercial
 
 - Un presupuesto tiene una o más cotizaciones (una por cantidad). Sin precio queda en `borrador`; con precio, `cotizado`.
 - Solo se modifican presupuestos `pendiente` o `enviada`.
-- "Marcar como enviado" pasa las cotizaciones con precio a `enviado` (el envío real por email queda para una etapa posterior).
+- "Marcar como enviado" pasa las cotizaciones con precio a `enviado`. "Enviar por email" además manda un link único: el cliente ve las cotizaciones y responde (aprobar genera la orden). El envío queda en seguimiento (`no_respondido`, `respondido`, `avisado`, `vencido`) según los días configurados.
+- Al aprobar se generan las comisiones del vendedor y del comisionista del cliente según sus porcentajes.
 - Aprobar una cotización: tiene que tener precio y no estar vencida. Las demás quedan `omitido`, el presupuesto pasa a `aprobada` y se crea la orden en `en_espera` con la cantidad, el precio y el IVA de esa cotización.
 - Rechazar exige motivo; las cotizaciones abiertas quedan `denegado`. Cancelar las deja `omitido`.
 - Órdenes: los estados intermedios se pueden mover libremente; `entregado` solo desde `terminado`; `anulado` exige motivo. Entregadas y anuladas no cambian más.
+
+## Reglas de los demás módulos
+
+- **Stock:** el stock es la suma de movimientos por depósito. Un suministro (material de una orden) se reserva solo si hay disponible; consumir descuenta del depósito y nunca deja stock negativo.
+- **Producción:** cada orden se divide en tickets por sector y máquina. Al empezar un ticket desde "Mi trabajo" se abre una sesión de tiempo (una por usuario; empezar otra pausa la anterior). Con algún ticket iniciado la orden pasa a `en_produccion`; con todos terminados, a `terminado` y se avisa al responsable.
+- **Calidad:** incidentes con flujo pendiente → análisis → ejecución → verificación → cerrado; cada paso exige causa raíz, acción correctiva y verificación. Reclamos a proveedores con su propio flujo.
+- **Expedición:** entregas parciales por orden con packing (bultos) y etiquetas; "entregada" exige quién recibió y, si completa una orden terminada, la marca `entregado`.
+- **Facturación ARCA:** la factura se arma en borrador desde órdenes del mismo cliente; la letra sale de la condición de IVA de la empresa y del cliente (A, B o C). "Autorizar" pide el CAE a WSFEv1 (con ticket de WSAA cacheado ~12 h). Para homologación hace falta un certificado de pruebas asociado al CUIT y que el servidor llegue a `wsaahomo.afip.gov.ar` y `wswhomo.afip.gov.ar`.
+- **Sistema:** toda operación que modifica datos queda en auditoría y se avisa en tiempo real a las pantallas abiertas, que se recargan solas. Las notificaciones llegan a la campana del encabezado.
 
 ## GitHub Pages
 
@@ -75,6 +98,8 @@ El workflow `.github/workflows/pages.yml` publica en cada push a `main`:
 - `/demo/`: el frontend compilado con `VITE_DEMO=true`. En ese modo `api()` no llama a la API sino a
   `frontend/src/demo/mockApi.ts`, que replica los endpoints y las reglas del backend sobre datos ficticios
   (`demo/seed.ts`) guardados en el `localStorage` del navegador. El build normal no incluye ese código.
+  El módulo comercial está simulado con sus reglas; el resto de los módulos usa `demo/generic.ts`, un ABM
+  en memoria con respuestas vacías para las pantallas de resumen (no simula stock, producción ni ARCA).
 
 Si cambia una regla de negocio o un endpoint que usa el frontend, hay que reflejarlo en `mockApi.ts`
 para que la demo siga siendo fiel. Para probar la demo en local:

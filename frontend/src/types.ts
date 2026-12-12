@@ -3,7 +3,7 @@ export type Contact = { id: number; clientId: number; name: string; position: st
 export type Client = {
   id: number; type: 'contacto' | 'empresa'; name: string; legalName: string | null; docType: string | null; docNumber: string | null;
   email: string | null; phone: string | null; mobile: string | null; address: string | null; origin: string; sellerId: string | null;
-  active: boolean; notes: string | null; createdAt: string; seller?: { id: string; name: string } | null; contacts?: Contact[];
+  active: boolean; notes: string | null; createdAt: string; ivaCondition?: number; commissionAgentId?: number | null; paymentMethodId?: number | null; seller?: { id: string; name: string } | null; contacts?: Contact[];
 };
 export type Product = { id: number; name: string; description: string | null; vatRate: string; vatExempt: boolean; active: boolean };
 export type Quote = {
