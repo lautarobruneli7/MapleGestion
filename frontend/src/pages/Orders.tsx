@@ -50,7 +50,7 @@ export function Orders() {
         <tbody>
           {list.data?.items.map((o) => (
             <tr key={o.id} className={o.priority ? 'priority' : ''}>
-              <td>{o.id}{o.priority && ' ★'}</td>
+              <td>{o.id}{o.priority && <span className="prio" title="Prioritaria" aria-label="Prioritaria">★</span>}</td>
               <td>{dateTime(o.createdAt)}</td>
               <td>{o.client.name}</td>
               <td>{o.product.name} <small><Link to={`/presupuestos/${o.opportunityId}`}>presup. {o.opportunityId}</Link></small></td>

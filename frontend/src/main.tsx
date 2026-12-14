@@ -4,6 +4,7 @@ import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 
 import { AuthProvider, useAuth } from './auth';
 import { ClientForm } from './pages/ClientForm';
 import { Clients } from './pages/Clients';
+import { Dashboard } from './pages/Dashboard';
 import { Layout } from './pages/Layout';
 import { Login } from './pages/Login';
 import { Opportunities } from './pages/Opportunities';
@@ -34,7 +35,11 @@ import { GeneralSettings } from './pages/sistema/GeneralSettings';
 import { Notifications } from './pages/sistema/Notifications';
 import { Profile } from './pages/sistema/Profile';
 import { Users } from './pages/sistema/Users';
+import '@fontsource-variable/inter';
 import './styles.css';
+import { applyInitialTheme } from './theme';
+
+applyInitialTheme();
 
 const DEMO = import.meta.env.VITE_DEMO === 'true';
 const DemoBanner = DEMO ? lazy(() => import('./demo/DemoBanner').then((m) => ({ default: m.DemoBanner }))) : null;
@@ -44,7 +49,7 @@ const Router = DEMO ? HashRouter : BrowserRouter;
 function Protected({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const loc = useLocation();
-  if (loading) return <p>Cargando…</p>;
+  if (loading) return <div className="boot" role="status"><span className="mark">G</span>Cargando…</div>;
   if (!user) return <Navigate to={`/login?continue=${encodeURIComponent(loc.pathname)}`} replace />;
   return <>{children}</>;
 }
@@ -59,6 +64,7 @@ createRoot(document.getElementById('root')!).render(
           {/* Página pública que recibe el cliente por email: no requiere sesión */}
           <Route path="/cotizacion/:token" element={<PublicQuote />} />
           <Route element={<Protected><Layout /></Protected>}>
+            <Route path="/inicio" element={<Dashboard />} />
             <Route path="/presupuestos" element={<Opportunities />} />
             <Route path="/presupuestos/nuevo" element={<OpportunityNew />} />
             <Route path="/presupuestos/:id" element={<OpportunityDetail />} />
@@ -104,7 +110,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="/notificaciones" element={<Notifications />} />
             <Route path="/mi-cuenta" element={<Profile />} />
           </Route>
-          <Route path="*" element={<Navigate to="/presupuestos" replace />} />
+          <Route path="*" element={<Navigate to="/inicio" replace />} />
         </Routes>
       </Router>
     </AuthProvider>
