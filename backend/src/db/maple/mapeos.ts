@@ -5,7 +5,7 @@
 import type {
   MapleArea, MapleCliente, MapleCotizacion, MapleDeposito, MapleEntrega, MapleFormaPago, MapleInsumo, MapleMaquina, MapleMaterial,
   MapleOrden, MaplePrecio, MaplePresentacionInsumo, MaplePresentacionMaterial, MaplePresupuesto, MapleProducto, MapleProveedor,
-  MapleStock, MapleTroquel,
+  MapleSesion, MapleStock, MapleSuministro, MapleTicket, MapleTroquel,
 } from './tipos';
 
 export const ESTADO_ORDEN = {
@@ -360,5 +360,77 @@ export function entrega(e: MapleEntrega, createdById: string) {
     notes: texto(e.Comentarios),
     createdById,
     createdAt: fecha(e.FechaCoordinacionUtc) ?? fecha(e.FechaEntrega) ?? new Date(),
+  };
+}
+
+// ---------- Producción ----------
+
+/** estadosTicket de Maple: mismo orden que ticket_status. */
+const ESTADO_TICKET = ['en_cola', 'pendiente', 'activo', 'pausado', 'terminado', 'anulado'] as const;
+
+export function ticket(
+  t: MapleTicket,
+  ids: { sectorId: number; machineId: number | null; supplierId: number | null; outsourced: boolean; createdAt: Date | null },
+) {
+  const status = ESTADO_TICKET[t.Estado];
+  if (!status) throw new Error(`Ticket ${t.Id}: estado desconocido ${t.Estado}`);
+  const proceso = texto(t.Proceso?.Nombre) ?? texto(t.Tarea?.Nombre) ?? texto(t.Servicio?.Nombre) ?? texto(t.Titulo) ?? 'Tarea';
+  return {
+    mapleRef: refMaple('ticket', t.Id),
+    orderId: t.Pedido!.Id,
+    sectorId: ids.sectorId,
+    machineId: ids.machineId,
+    process: proceso,
+    description: [texto(t.Titulo) !== proceso ? texto(t.Titulo) : null, texto(t.Comentarios)].filter(Boolean).join(' · ') || null,
+    sequence: entero(t.PrioridadOP) ?? 1,
+    status,
+    estimatedMinutes: entero(t.TiempoEstimado),
+    quantityDone: entero(t.CantidadTerminada) ?? 0,
+    outsourced: ids.outsourced,
+    supplierId: ids.supplierId,
+    createdAt: ids.createdAt ?? new Date(),
+  };
+}
+
+export function sesion(x: MapleSesion, ids: { userId: string; ticketId: number | null }) {
+  const inicio = fecha(x.FechaInicio);
+  if (!inicio) return null;
+  return {
+    mapleRef: refMaple('sesion', x.Id),
+    userId: ids.userId,
+    ticketId: ids.ticketId,
+    startedAt: inicio,
+    endedAt: fecha(x.FechaFin),
+    quantity: entero(x.CantidadRealizada),
+    notes: x.TareaPersistente ? texto(x.TareaPersistente.Nombre) : null,
+  };
+}
+
+/** estadosSuministro de Maple (el 6, parcialmente consumido, se agregó después en Maple). */
+const ESTADO_SUMINISTRO: Record<number, 'pendiente' | 'sin_stock' | 'pedido' | 'confirmado' | 'consumido' | 'anulado' | 'parcialmente_consumido'> = {
+  0: 'pendiente', 1: 'sin_stock', 2: 'pedido', 3: 'confirmado', 4: 'consumido', 5: 'anulado', 6: 'parcialmente_consumido',
+};
+
+/** Referencia local del ítem que pide un suministro (presentación de material o de insumo). */
+export const refItemSuministro = (x: MapleSuministro) =>
+  x.PresentacionSustrato ? refMaple('presentacionMaterial', x.PresentacionSustrato.Id)
+    : x.PresentacionInsumo ? refMaple('presentacionInsumo', x.PresentacionInsumo.Id) : null;
+
+export function suministro(x: MapleSuministro, ids: { itemId: number; supplierId: number | null; createdById: string; createdAt: Date | null }) {
+  const status = ESTADO_SUMINISTRO[x.Estado];
+  if (!status) throw new Error(`Suministro ${x.Id}: estado desconocido ${x.Estado}`);
+  const cantidad = decimal(x.Demanda, '0')!;
+  return {
+    mapleRef: refMaple('suministro', x.Id),
+    orderId: x.Pedido!.Id,
+    itemId: ids.itemId,
+    quantity: cantidad,
+    // El listado no trae lo consumido parcial: consumido = demanda completa; el resto, 0.
+    consumed: status === 'consumido' ? cantidad : '0',
+    status,
+    supplierId: ids.supplierId,
+    notes: texto(x.Comentarios),
+    createdById: ids.createdById,
+    createdAt: ids.createdAt ?? new Date(),
   };
 }

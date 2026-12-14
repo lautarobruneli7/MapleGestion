@@ -29,6 +29,7 @@
     presentacionesInsumo: 'ERP/Inventario/Insumos/Presentaciones',
     stockMateriales: 'ERP/Inventario/Stocks',
     sobrantes: 'ERP/Inventario/Sobrantes',
+    recursos: 'ERP/Produccion/RecursosProductivos',
     lotesInsumo: 'ERP/Inventario/Insumos/Lotes',
     troqueles: 'ERP/Inventario/Troqueles',
     entregas: 'ERP/Expedicion/Ordenes',

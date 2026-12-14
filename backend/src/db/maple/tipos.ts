@@ -53,7 +53,7 @@ export interface MapleOrden {
 
 export interface MapleMonto { Moneda: number; Monto: number | null }
 
-export interface MapleArea { Id: number; Nombre: string; Habilitado: boolean; CostoHora: MapleMonto | null; Sector: Ref | null }
+export interface MapleArea { Id: number; Nombre: string; Habilitado: boolean; CostoHora: MapleMonto | null; Sector: Ref | null; Recurso?: number | null }
 
 export interface MapleMaquina {
   Id: number; Nombre: string; Tipo: number; Habilitado: boolean; RangoEspesorMm: { Min: number | null; Max: number | null } | null;
@@ -98,4 +98,23 @@ export interface MapleTroquel {
 export interface MapleEntrega {
   Id: number; Pedido: Ref; Cantidad: number; Estado: number; Tipo: number; FechaEntrega: string | null; FechaEntregaReal: string | null;
   FechaCoordinacionUtc: string | null; Direccion: string | null; Cadete: Ref | null; Comentarios: string | null;
+}
+
+/** Recurso productivo: máquina (Tipo 0), área (1) o proveedor (2). */
+export interface MapleRecurso { Id: number; Nombre: string; Habilitado: boolean; Tipo: number }
+
+export interface MapleTicket {
+  Id: number; Pedido: Ref | null; OP: Ref | null; PrioridadOP: number | null; Recurso: Ref | null; Tarea: Ref | null; Servicio: Ref | null;
+  Proceso: Ref | null; Titulo: string | null; Estado: number; TiempoEstimado: number | null; CantidadTerminada: number | null;
+  Comentarios: string | null;
+}
+
+export interface MapleSesion {
+  Id: number; Ticket: Ref | null; TareaPersistente: Ref | null; Usuario: Ref | null; FechaInicio: string | null; FechaFin: string | null;
+  CantidadRealizada: number | null;
+}
+
+export interface MapleSuministro {
+  Id: number; Pedido: Ref | null; Estado: number; Tipo: number; PresentacionSustrato: Ref | null; PresentacionInsumo: Ref | null;
+  Demanda: number | null; Proveedor: Ref | null; Comentarios: string | null;
 }

@@ -85,6 +85,45 @@ describe('mapeos de Maple', () => {
     assert.equal(m.cotizacionDetalle(1, { ...base, Estado: 4, Vencido: true }, 'u').status, 'aprobado');
   });
 
+  it('convierte recursos y stock con las unidades de Maple', () => {
+    assert.equal(m.tipoMaquina(6), 'offset');
+    assert.equal(m.tipoMaquina(2), 'otra');
+    assert.equal(m.unidad(1), 'kg');
+    assert.equal(m.unidad(99), 'maple-99');
+    const item = m.itemMaterial(
+      { Id: 5, Tipo: 0, Habilitada: true, Sustrato: { Id: 1 }, Proveedor: null, Cantidad: 1, Formato: { B: 72, H: 102 }, Precio: { Moneda: 0, Monto: 900 }, MinControlStock: 0 },
+      { Id: 1, Nombre: 'Ilustración 150', Gramaje: 150, Habilitado: true, Categorias: [] }, null,
+    );
+    assert.equal(item.name, 'Ilustración 150 72x102 cm');
+    assert.equal(item.widthMm, 720);
+    assert.equal(item.heightMm, 1020);
+    assert.equal(item.grammage, 150);
+    const rollo = m.itemMaterial(
+      { Id: 6, Tipo: 1, Habilitada: true, Sustrato: { Id: 2, Nombre: 'Vinilo' }, Proveedor: null, Cantidad: 1, Ancho: 160, Largo: { Min: 30, Max: 5000 }, Precio: null, MinControlStock: null },
+      undefined, null,
+    );
+    assert.equal(rollo.unit, 'm');
+    assert.equal(rollo.widthMm, 1600);
+    assert.equal(rollo.heightMm, null);
+  });
+
+  it('convierte producción: tickets, sesiones y suministros', () => {
+    const t = m.ticket(
+      { Id: 1, Pedido: { Id: 9 }, OP: null, PrioridadOP: 2, Recurso: null, Tarea: { Id: 3, Nombre: 'Laminado' }, Servicio: null, Proceso: null, Titulo: null, Estado: 4, TiempoEstimado: 32.4, CantidadTerminada: 168, Comentarios: '' },
+      { sectorId: 1, machineId: null, supplierId: null, outsourced: false, createdAt: null },
+    );
+    assert.equal(t.process, 'Laminado');
+    assert.equal(t.status, 'terminado');
+    assert.equal(t.estimatedMinutes, 32);
+    assert.equal(t.description, null);
+    assert.equal(m.sesion({ Id: 1, Ticket: null, TareaPersistente: null, Usuario: null, FechaInicio: null, FechaFin: null, CantidadRealizada: null }, { userId: 'u', ticketId: null }), null);
+    const sx = { Id: 2, Pedido: { Id: 9 }, Estado: 4, Tipo: 0, PresentacionSustrato: null, PresentacionInsumo: { Id: 281 }, Demanda: 59.4, Proveedor: null, Comentarios: '' };
+    assert.equal(m.refItemSuministro(sx), 'presentacionInsumo:281');
+    const r = m.suministro(sx, { itemId: 1, supplierId: null, createdById: 'u', createdAt: null });
+    assert.equal(r.status, 'consumido');
+    assert.equal(r.consumed, '59.4');
+  });
+
   it('ignora fechas vacías o inválidas', () => {
     assert.equal(m.fecha(null), null);
     assert.equal(m.fecha('0001-01-01T00:00:00'), null);
