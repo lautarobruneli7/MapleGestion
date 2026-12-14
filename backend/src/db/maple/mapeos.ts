@@ -2,7 +2,11 @@
  * Conversión de registros de Maple a filas de MapleGestion. Funciones puras (sin base de datos) para poder testearlas.
  * Los códigos de estado salen del bundle de Maple (constantes estadosPedido, estadosOportunidades, estadosProducto, tiposDocumento).
  */
-import type { MapleCliente, MapleCotizacion, MapleFormaPago, MapleOrden, MaplePrecio, MaplePresupuesto, MapleProducto, Ref } from './tipos';
+import type {
+  MapleArea, MapleCliente, MapleCotizacion, MapleDeposito, MapleEntrega, MapleFormaPago, MapleInsumo, MapleMaquina, MapleMaterial,
+  MapleOrden, MaplePrecio, MaplePresentacionInsumo, MaplePresentacionMaterial, MaplePresupuesto, MapleProducto, MapleProveedor,
+  MapleStock, MapleTroquel,
+} from './tipos';
 
 export const ESTADO_ORDEN = {
   0: 'en_espera', 1: 'archivos_recibidos', 2: 'pendiente', 3: 'diseno_a_confirmar', 4: 'archivo_ok',
@@ -44,7 +48,7 @@ export const dia = (v: string | null | undefined): string | null => fecha(v)?.to
 export const decimal = (v: number | null | undefined, porDefecto: string | null = null): string | null =>
   v === null || v === undefined || Number.isNaN(v) ? porDefecto : String(v);
 
-export const categorias = (cs: (Ref | string)[] | null | undefined): string[] =>
+export const categorias = (cs: ({ Nombre?: string | null } | string)[] | null | undefined): string[] =>
   (cs ?? []).map((c) => (typeof c === 'string' ? c : c.Nombre ?? '')).map((c) => c.trim()).filter(Boolean);
 
 export const refMaple = (entidad: string, id: number | string) => `${entidad}:${id}`;
@@ -118,6 +122,9 @@ export function presupuesto(
   };
 }
 
+/** Presupuesto de una orden. En las órdenes anuladas Maple deja Oportunidad en 0 y conserva el Id en Presupuesto. */
+export const presupuestoDeOrden = (o: MapleOrden): number => o.Oportunidad || o.Presupuesto;
+
 /**
  * La cotización aprobada de una orden, con el Id de cotización de Maple. Si dos órdenes comparten cotización
  * (órdenes reiniciadas), la segunda recibe una referencia propia (`cotizacionOrden:<orden>`) porque orders.quote_id es único.
@@ -125,7 +132,7 @@ export function presupuesto(
 export function cotizacionDeOrden(o: MapleOrden, createdById: string, mapleRef = refMaple('cotizacion', o.Cotizacion)) {
   return {
     mapleRef,
-    opportunityId: o.Oportunidad,
+    opportunityId: presupuestoDeOrden(o),
     quantity: o.Cantidad,
     currency: moneda(o.Precio?.Moneda),
     amount: decimal(o.Precio?.Monto),
@@ -144,7 +151,7 @@ export function orden(o: MapleOrden, ids: { quoteId: number; createdById: string
   return {
     id: o.Id,
     mapleRef: refMaple('orden', o.Id),
-    opportunityId: o.Oportunidad,
+    opportunityId: presupuestoDeOrden(o),
     quoteId: ids.quoteId,
     clientId: o.Cliente.Id,
     productId: o.Producto.Id,
@@ -209,5 +216,149 @@ export function cotizacionResumen(p: MaplePresupuesto, createdById: string) {
     status: status as (typeof ESTADO_COTIZACION)[keyof typeof ESTADO_COTIZACION],
     createdById,
     createdAt: fecha(p.CreadoUtc) ?? new Date(),
+  };
+}
+
+// ---------- Recursos, stock y expedición ----------
+
+/** tiposMaquina de Maple → tipo de máquina local. Lineales, pliegos, variables y "cotizador" no tienen equivalente: quedan como "otra". */
+const TIPO_MAQUINA: Record<number, 'offset' | 'digital' | 'filmadora' | 'guillotina' | 'troqueladora'> = {
+  5: 'filmadora', 6: 'offset', 7: 'guillotina', 8: 'digital', 9: 'troqueladora',
+};
+export const tipoMaquina = (t: number) => TIPO_MAQUINA[t] ?? 'otra';
+
+/** Unidades de Maple (Id → código). */
+const UNIDADES: Record<number, string> = {
+  0: 'unidad', 1: 'kg', 2: 'g', 3: 'mg', 4: 'tn', 5: 'm', 6: 'cm', 7: 'mm', 8: 'l', 9: 'ml', 10: 'm2', 11: 'cm2', 12: 'ejemplar',
+  13: 'pliego', 14: 'armado', 15: 'millar', 16: 'hoja', 17: 'bloque', 18: 'chapa', 19: 'impresión', 20: 'pasada', 21: 'paquete',
+  22: 'mm2', 23: 'pulgada', 24: 'pulgada2', 25: 'pie', 26: 'pie2', 27: 'talonario', 28: 'bobina', 29: 'resma', 30: 'hora',
+  31: 'arreglo', 32: 'postura', 34: 'golpe', 35: 'lb',
+};
+export const unidad = (u: number | null | undefined) => (u === null || u === undefined ? 'unidad' : UNIDADES[u] ?? `maple-${u}`);
+
+/** Estados de expedición de Maple: mismo orden que shipment_status. */
+const ESTADO_ENTREGA = ['sin_confirmar', 'pendiente', 'coordinada', 'facturada', 'en_transito', 'entregada'] as const;
+
+const cmAMm = (cm: number | null | undefined) => (cm === null || cm === undefined || cm <= 0 ? null : Math.round(cm * 10));
+const entero = (v: number | null | undefined) => (v === null || v === undefined ? null : Math.round(v));
+
+export function area(a: MapleArea, sectorId: number | null) {
+  return {
+    mapleRef: refMaple('area', a.Id), name: a.Nombre, sectorId, costPerHour: decimal(a.CostoHora?.Monto, '0')!, active: a.Habilitado,
+  };
+}
+
+export function maquina(x: MapleMaquina, sectorId: number | null) {
+  return {
+    mapleRef: refMaple('maquina', x.Id),
+    name: x.Nombre,
+    type: tipoMaquina(x.Tipo),
+    sectorId,
+    costPerHour: decimal(x.CostoHora?.Monto, '0')!,
+    minThicknessMm: decimal(x.RangoEspesorMm?.Min),
+    maxThicknessMm: decimal(x.RangoEspesorMm?.Max),
+    active: x.Habilitado,
+  };
+}
+
+export function proveedor(p: MapleProveedor) {
+  return {
+    mapleRef: refMaple('proveedor', p.Id),
+    name: texto(p.Nombre) ?? `Proveedor ${p.Id}`,
+    legalName: texto(p.RazonSocial),
+    docNumber: texto(p.Documento?.Contenido),
+    email: texto(p.Email),
+    phone: texto(p.Fijo) ?? texto(p.Movil),
+    address: texto(p.Direccion),
+  };
+}
+
+export function deposito(d: MapleDeposito) {
+  return { mapleRef: refMaple('deposito', d.Id), name: d.Nombre, address: texto(d.Planta?.Nombre), active: d.Habilitado };
+}
+
+/** Cada presentación de material (formato + proveedor) es un ítem de stock. Hoja: formato en cm; rollo: ancho en cm. */
+export function itemMaterial(p: MaplePresentacionMaterial, material: MapleMaterial | undefined, supplierId: number | null) {
+  const nombre = material?.Nombre ?? p.Sustrato.Nombre ?? `Material ${p.Sustrato.Id}`;
+  const ancho = p.Formato ? p.Formato.B : p.Ancho;
+  const alto = p.Formato ? p.Formato.H : null; // En rollos, Largo es un rango (Min/Max) de largo de corte, no un formato.
+  const formato = p.Formato ? `${p.Formato.B}x${p.Formato.H} cm` : p.Ancho ? `rollo ${p.Ancho} cm` : null;
+  return {
+    mapleRef: refMaple('presentacionMaterial', p.Id),
+    kind: 'material' as const,
+    name: formato ? `${nombre} ${formato}` : nombre,
+    code: `MAT-${p.Id}`,
+    category: categorias(material?.Categorias)[0] ?? null,
+    unit: p.Formato ? 'hoja' : 'm',
+    format: formato,
+    grammage: material?.Gramaje && material.Gramaje > 1 ? Math.round(material.Gramaje) : null,
+    widthMm: cmAMm(ancho),
+    heightMm: cmAMm(alto),
+    unitCost: decimal(p.Precio?.Monto, '0')!,
+    currency: moneda(p.Precio?.Moneda),
+    minStock: decimal(p.MinControlStock, '0')!,
+    supplierId,
+    active: p.Habilitada && (material?.Habilitado ?? true),
+  };
+}
+
+export function itemInsumo(p: MaplePresentacionInsumo, insumo: MapleInsumo | undefined, supplierId: number | null) {
+  const nombre = insumo?.Nombre ?? p.Insumo.Nombre ?? `Insumo ${p.Insumo.Id}`;
+  const marca = texto(p.Marca);
+  const precio = p.PrecioUnitario ?? p.Precio;
+  return {
+    mapleRef: refMaple('presentacionInsumo', p.Id),
+    kind: 'insumo' as const,
+    name: marca ? `${nombre} (${marca})` : nombre,
+    code: `INS-${p.Id}`,
+    category: categorias(insumo?.Categorias)[0] ?? null,
+    unit: unidad(insumo?.Unidad),
+    unitCost: decimal(precio?.Monto, '0')!,
+    currency: moneda(precio?.Moneda),
+    supplierId,
+    active: insumo?.Habilitado ?? true,
+  };
+}
+
+/** Artículos del "stock genérico" de Maple (productos terminados, etc.): no tienen presentación, se crean como ítem. */
+export function itemGenerico(s: MapleStock) {
+  return {
+    mapleRef: refMaple('stockGenerico', s.Id),
+    kind: 'articulo' as const,
+    name: texto(s.Nombre) ?? `Artículo ${s.Id}`,
+    code: `ART-${s.Id}`,
+    unit: 'unidad',
+    unitCost: decimal(s.CostoUnitario, '0')!,
+  };
+}
+
+export function troquel(t: MapleTroquel) {
+  return {
+    mapleRef: refMaple('troquel', t.Id),
+    code: texto(t.Referencia) ?? `T-${t.Id}`,
+    name: texto(t.Forma?.Nombre) ?? `Troquel ${t.Id}`,
+    widthMm: cmAMm(t.FormatoTroquel?.B),
+    heightMm: cmAMm(t.FormatoTroquel?.H),
+    unitsPerSheet: entero(t.BocasTotales) ?? 1,
+    location: texto(t.Deposito?.Nombre),
+    active: t.Habilitado,
+  };
+}
+
+export function entrega(e: MapleEntrega, createdById: string) {
+  const status = ESTADO_ENTREGA[e.Estado];
+  if (!status) throw new Error(`Entrega ${e.Id}: estado desconocido ${e.Estado}`);
+  return {
+    mapleRef: refMaple('entrega', e.Id),
+    orderId: e.Pedido.Id,
+    quantity: e.Cantidad,
+    status,
+    scheduledDate: dia(e.FechaEntrega),
+    address: texto(e.Direccion),
+    carrier: texto(e.Cadete?.Nombre),
+    deliveredAt: fecha(e.FechaEntregaReal),
+    notes: texto(e.Comentarios),
+    createdById,
+    createdAt: fecha(e.FechaCoordinacionUtc) ?? fecha(e.FechaEntrega) ?? new Date(),
   };
 }

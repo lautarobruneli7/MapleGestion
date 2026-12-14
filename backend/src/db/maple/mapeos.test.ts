@@ -60,6 +60,7 @@ describe('mapeos de Maple', () => {
     assert.equal(r.status, 'anulado');
     assert.equal(r.deliveryDate, '2026-12-20');
     assert.equal(r.priority, true);
+    assert.equal(m.orden({ ...o, Oportunidad: 0 }, { quoteId: 1, createdById: 'u' }).opportunityId, 53522);
   });
 
   it('arma la cotización desde el resumen solo si el presupuesto tiene una única cantidad', () => {

@@ -10,7 +10,7 @@
  */
 import 'dotenv/config';
 import { resolve } from 'node:path';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { createDb, type Db } from '../client';
 import * as s from '../schema';
 import { leerEntidad, type Lectura } from './fuente';
@@ -18,6 +18,8 @@ import * as m from './mapeos';
 import type { Conn } from './upsert';
 import { ajustarSecuencia, upsertPorMapleRef, verificarIdsLibres } from './upsert';
 import type {
+  MapleArea, MapleDeposito, MapleEntrega, MapleInsumo, MapleMaquina, MapleMaterial, MaplePresentacionInsumo,
+  MaplePresentacionMaterial, MapleProveedor, MapleStock, MapleTroquel,
   MapleCliente, MapleDetallePresupuesto, MapleFormaPago, MapleOrden, MaplePresupuesto, MapleProducto, MapleSector, MapleVendedor, Ref,
 } from './tipos';
 
@@ -39,8 +41,9 @@ async function paso(db: Db, entidad: string, fn: (tx: Conn) => Promise<Omit<Resu
     if (r) resultados.push({ entidad, ...r });
     else resultados.push({ entidad, maple: null, importados: 0, omitidos: 0, nota: 'sin archivo exportado' });
   } catch (e) {
-    resultados.push({ entidad, maple: null, importados: 0, omitidos: 0, error: (e as Error).message });
-    console.error(`  ${entidad}: ERROR`, (e as Error).message, (e as { cause?: Error }).cause?.message ?? '');
+    // Drizzle envuelve el error de Postgres: se muestra la causa, sin la consulta entera.
+    const causa = (e as { cause?: Error }).cause?.message ?? (e as Error).message;
+    resultados.push({ entidad, maple: null, importados: 0, omitidos: 0, error: causa.slice(0, 300) });
   }
   console.log(`  ${entidad}: ${((Date.now() - t0) / 1000).toFixed(1)} s`);
 }
@@ -112,11 +115,14 @@ async function importarFormasPago(db: Conn) {
   return { maple: l.totalMaple, importados: ids.size, omitidos: 0 };
 }
 
+const sectores = new Map<number, number>(); // Id de sector Maple → id local
+
 async function importarSectores(db: Conn) {
   const l = leer<MapleSector>('sectores');
   if (!l) return null;
   const filas = l.filas.map((x) => ({ mapleRef: m.refMaple('sector', x.Id), name: x.Nombre, sequence: x.Prioridad ?? 0 }));
   const ids = await upsertPorMapleRef(db, s.sectors, filas);
+  for (const [ref, id] of ids) sectores.set(Number(ref.split(':')[1]), id);
   return { maple: l.totalMaple, importados: ids.size, omitidos: 0 };
 }
 
@@ -206,7 +212,7 @@ async function importarOrdenes(db: Conn) {
   const l = leer<MapleOrden>('ordenes');
   if (!l) return null;
   const presupuestos = await idsDe(db, 'opportunities');
-  const validos = l.filas.filter((o) => presupuestos.has(o.Oportunidad));
+  const validos = l.filas.filter((o) => presupuestos.has(m.presupuestoDeOrden(o)));
 
   const tipos = new Map<number, string>();
   for (const o of validos) if (o.Precio?.TipoCotizacion) tipos.set(o.Precio.TipoCotizacion.Id, o.Precio.TipoCotizacion.Nombre ?? `Tipo ${o.Precio.TipoCotizacion.Id}`);
@@ -236,7 +242,7 @@ async function importarOrdenes(db: Conn) {
   // Tipo de cotización del presupuesto, tomado de su orden.
   const tipoPorPresupuesto = validos
     .filter((o) => o.Precio?.TipoCotizacion)
-    .map((o) => [o.Oportunidad, tipoIds.get(m.refMaple('tipoCotizacion', o.Precio!.TipoCotizacion!.Id))!] as const);
+    .map((o) => [m.presupuestoDeOrden(o), tipoIds.get(m.refMaple('tipoCotizacion', o.Precio!.TipoCotizacion!.Id))!] as const);
   for (let i = 0; i < tipoPorPresupuesto.length; i += 1000) {
     const lote = tipoPorPresupuesto.slice(i, i + 1000);
     await db.execute(sql.raw(`UPDATE opportunities o SET quote_type_id = v.t FROM (VALUES ${lote.map(([op, t]) => `(${op},${t})`).join(',')}) AS v(op, t) WHERE o.id = v.op`));
@@ -282,6 +288,147 @@ async function importarCotizaciones(db: Conn) {
   };
 }
 
+// ---------- Recursos ----------
+
+const porRef = (ids: Map<string, number>) => {
+  const r = new Map<number, number>();
+  for (const [ref, id] of ids) r.set(Number(ref.split(':')[1]), id);
+  return r;
+};
+const proveedores = new Map<number, number>();
+const depositos = new Map<number, number>();
+
+async function importarAreas(db: Conn) {
+  const l = leer<MapleArea>('areas');
+  if (!l) return null;
+  const ids = await upsertPorMapleRef(db, s.areas, l.filas.map((a) => m.area(a, a.Sector ? sectores.get(a.Sector.Id) ?? null : null)));
+  return { maple: l.totalMaple, importados: ids.size, omitidos: 0 };
+}
+
+async function importarMaquinas(db: Conn) {
+  const l = leer<MapleMaquina>('maquinas');
+  if (!l) return null;
+  const ids = await upsertPorMapleRef(db, s.machines, l.filas.map((x) => m.maquina(x, x.Sector ? sectores.get(x.Sector.Id) ?? null : null)));
+  return { maple: l.totalMaple, importados: ids.size, omitidos: 0 };
+}
+
+async function importarProveedores(db: Conn) {
+  const l = leer<MapleProveedor>('proveedores');
+  if (!l) return null;
+  const ids = await upsertPorMapleRef(db, s.suppliers, l.filas.map(m.proveedor));
+  for (const [k, v] of porRef(ids)) proveedores.set(k, v);
+  return { maple: l.totalMaple, importados: ids.size, omitidos: 0 };
+}
+
+async function importarDepositos(db: Conn) {
+  const l = leer<MapleDeposito>('depositos');
+  if (!l) return null;
+  const ids = await upsertPorMapleRef(db, s.warehouses, l.filas.map(m.deposito));
+  for (const [k, v] of porRef(ids)) depositos.set(k, v);
+  return { maple: l.totalMaple, importados: ids.size, omitidos: 0 };
+}
+
+async function importarTroqueles(db: Conn) {
+  const l = leer<MapleTroquel>('troqueles');
+  if (!l) return null;
+  // dies.code es único: si Maple repite una referencia, se le agrega el Id.
+  const vistos = new Set<string>();
+  const filas = l.filas.map((t) => {
+    const f = m.troquel(t);
+    if (vistos.has(f.code)) f.code = `${f.code} (${t.Id})`;
+    vistos.add(f.code);
+    return f;
+  });
+  const ids = await upsertPorMapleRef(db, s.dies, filas);
+  return { maple: l.totalMaple, importados: ids.size, omitidos: 0 };
+}
+
+// ---------- Stock ----------
+
+const itemsPresentacionInsumo = new Map<number, number>();
+
+async function importarItems(db: Conn) {
+  const pm = leer<MaplePresentacionMaterial>('presentacionesMaterial');
+  const pi = leer<MaplePresentacionInsumo>('presentacionesInsumo');
+  const gen = leer<MapleStock>('stockMateriales');
+  if (!pm && !pi && !gen) return null;
+  const materiales = new Map((leer<MapleMaterial>('materiales')?.filas ?? []).map((x) => [x.Id, x]));
+  const insumos = new Map((leer<MapleInsumo>('insumos')?.filas ?? []).map((x) => [x.Id, x]));
+  const prov = (r: { Id: number } | null) => (r ? proveedores.get(r.Id) ?? null : null);
+  const filas = [
+    ...(pm?.filas ?? []).map((p) => m.itemMaterial(p, materiales.get(p.Sustrato.Id), prov(p.Proveedor))),
+    ...(pi?.filas ?? []).map((p) => m.itemInsumo(p, insumos.get(p.Insumo.Id), prov(p.Proveedor))),
+    ...(gen?.filas ?? []).map(m.itemGenerico),
+  ];
+  // Las columnas difieren por tipo de ítem: se insertan por grupo para que el upsert actualice solo lo que trae cada uno.
+  let total = 0;
+  for (const grupo of ['material', 'insumo', 'articulo'] as const) {
+    const ids = await upsertPorMapleRef(db, s.items, filas.filter((f) => f.kind === grupo));
+    total += ids.size;
+    if (grupo === 'insumo') for (const [k, v] of porRef(ids)) itemsPresentacionInsumo.set(k, v);
+  }
+  const maple = (pm?.totalMaple ?? 0) + (pi?.totalMaple ?? 0) + (gen?.totalMaple ?? 0);
+  return { maple, importados: total, omitidos: 0, nota: 'presentaciones de materiales e insumos + artículos de stock genérico' };
+}
+
+/** Saldo actual de cada lote/stock de Maple: un lote local y un movimiento de ingreso por la cantidad vigente. */
+async function importarStock(db: Conn) {
+  const lotes = leer<MapleStock>('lotesInsumo')?.filas ?? [];
+  const generico = leer<MapleStock>('stockMateriales')?.filas ?? [];
+  if (!lotes.length && !generico.length) return null;
+  const itemsGenericos = porRef(new Map(
+    (await db.execute(sql`SELECT id, maple_ref FROM items WHERE maple_ref LIKE 'stockGenerico:%'`)).rows
+      .map((r) => [(r as { maple_ref: string }).maple_ref, Number((r as { id: number }).id)]),
+  ));
+  const fuentes = [
+    ...lotes.map((x) => ({ x, ref: m.refMaple('loteInsumo', x.Id), itemId: x.Presentacion ? itemsPresentacionInsumo.get(x.Presentacion.Id) : undefined })),
+    ...generico.map((x) => ({ x, ref: m.refMaple('stockGenerico', x.Id), itemId: itemsGenericos.get(x.Id) })),
+  ];
+  const validas = fuentes.filter((f) => f.itemId && f.x.Deposito && depositos.has(f.x.Deposito.Id));
+  const lotIds = await upsertPorMapleRef(db, s.lots, validas.map((f) => ({
+    mapleRef: f.ref,
+    itemId: f.itemId!,
+    warehouseId: depositos.get(f.x.Deposito!.Id)!,
+    code: `MAPLE-${f.x.Id}`,
+    unitCost: m.decimal(f.x.CostoUnitario),
+    receivedAt: m.dia(f.x.FechaCreacionUtc),
+    createdAt: m.fecha(f.x.FechaCreacionUtc) ?? new Date(),
+  })));
+  const movimientos = validas.filter((f) => f.x.Stock).map((f) => ({
+    mapleRef: `saldoInicial:${f.ref}`,
+    itemId: f.itemId!,
+    warehouseId: depositos.get(f.x.Deposito!.Id)!,
+    lotId: lotIds.get(f.ref)!,
+    quantity: String(f.x.Stock),
+    type: 'ingreso' as const,
+    reference: 'Saldo importado de Maple',
+    userId: usuarioSistema,
+  }));
+  // Un saldo que en Maple pasó a 0 deja de tener movimiento.
+  const vigentes = new Set(movimientos.map((x) => x.mapleRef));
+  const anteriores = await db.execute(sql`SELECT maple_ref FROM stock_movements WHERE maple_ref LIKE 'saldoInicial:%'`);
+  const obsoletos = anteriores.rows.map((r) => (r as { maple_ref: string }).maple_ref).filter((r) => !vigentes.has(r));
+  if (obsoletos.length) await db.delete(s.stockMovements).where(inArray(s.stockMovements.mapleRef, obsoletos));
+  await upsertPorMapleRef(db, s.stockMovements, movimientos);
+  return {
+    maple: lotes.length + generico.length,
+    importados: lotIds.size,
+    omitidos: fuentes.length - validas.length,
+    nota: `${movimientos.length} saldos con stock distinto de 0` + (fuentes.length - validas.length ? '; omitidos sin depósito o ítem' : ''),
+  };
+}
+
+// ---------- Expedición ----------
+
+async function importarEntregas(db: Conn) {
+  const l = leer<MapleEntrega>('entregas');
+  if (!l) return null;
+  const ordenes = await idsDe(db, 'orders');
+  const validas = l.filas.filter((e) => e.Pedido && ordenes.has(e.Pedido.Id));
+  const ids = await upsertPorMapleRef(db, s.shipments, validas.map((e) => m.entrega(e, usuarioSistema)));
+  return { maple: l.totalMaple, importados: ids.size, omitidos: l.filas.length - validas.length };
+}
+
 // ---------- Ejecución ----------
 
 async function main() {
@@ -298,6 +445,14 @@ async function main() {
     await paso(db, 'presupuestos', importarPresupuestos);
     await paso(db, 'ordenes', importarOrdenes);
     await paso(db, 'cotizaciones', importarCotizaciones);
+    await paso(db, 'areas', importarAreas);
+    await paso(db, 'maquinas', importarMaquinas);
+    await paso(db, 'proveedores', importarProveedores);
+    await paso(db, 'depositos', importarDepositos);
+    await paso(db, 'troqueles', importarTroqueles);
+    await paso(db, 'items', importarItems);
+    await paso(db, 'stock', importarStock);
+    await paso(db, 'entregas', importarEntregas);
   } finally {
     await pool.end();
   }

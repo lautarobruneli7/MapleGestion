@@ -50,3 +50,52 @@ export interface MapleOrden {
   Oportunidad: number; Presupuesto: number; Cotizacion: number; Prioritario: boolean;
   UltimaFechaEntrega: string | null; UltimaFechaEntregaCoordinada: string | null;
 }
+
+export interface MapleMonto { Moneda: number; Monto: number | null }
+
+export interface MapleArea { Id: number; Nombre: string; Habilitado: boolean; CostoHora: MapleMonto | null; Sector: Ref | null }
+
+export interface MapleMaquina {
+  Id: number; Nombre: string; Tipo: number; Habilitado: boolean; RangoEspesorMm: { Min: number | null; Max: number | null } | null;
+  Sector: Ref | null; CostoHora: MapleMonto | null;
+}
+
+export interface MapleProveedor {
+  Id: number; Nombre: string; Fijo: string | null; Movil: string | null; Direccion: string | null; RazonSocial: string | null;
+  Documento: { Tipo: number | null; Contenido: string | null } | null; Email: string | null;
+}
+
+export interface MapleDeposito { Id: number; Nombre: string; Planta: Ref | null; Habilitado: boolean }
+
+export interface MapleMaterial { Id: number; Nombre: string; Gramaje: number | null; Habilitado: boolean; Categorias: (Ref | string)[] }
+
+/** Formato en centímetros (B = base, H = altura). */
+export interface MapleFormato { B: number; H: number }
+
+export interface MaplePresentacionMaterial {
+  Id: number; Tipo: number; Habilitada: boolean; Sustrato: Ref; Proveedor: Ref | null; Cantidad: number;
+  Formato?: MapleFormato | null; Ancho?: number | null; Largo?: { Min: number | null; Max: number | null } | null;
+  Precio: MapleMonto | null; MinControlStock: number | null;
+}
+
+export interface MapleInsumo { Id: number; Nombre: string; Unidad: number; Habilitado: boolean; Tipo: number; Categorias: (Ref | string)[] }
+
+export interface MaplePresentacionInsumo {
+  Id: number; Marca: string | null; CantidadLote: number; Proveedor: Ref | null; Insumo: Ref;
+  Precio: MapleMonto | null; PrecioUnitario: MapleMonto | null;
+}
+
+export interface MapleStock {
+  Id: number; FechaCreacionUtc: string; Nombre?: string; Presentacion?: Ref; Stock: number; Deposito: Ref | null;
+  CostoUnitario: number | null; Observaciones: string | null;
+}
+
+export interface MapleTroquel {
+  Id: number; Referencia: string | null; Habilitado: boolean; Forma: Ref | null; TipoTroquel: number;
+  FormatoTroquel: MapleFormato | null; BocasTotales: number | null; Deposito: Ref | null;
+}
+
+export interface MapleEntrega {
+  Id: number; Pedido: Ref; Cantidad: number; Estado: number; Tipo: number; FechaEntrega: string | null; FechaEntregaReal: string | null;
+  FechaCoordinacionUtc: string | null; Direccion: string | null; Cadete: Ref | null; Comentarios: string | null;
+}
