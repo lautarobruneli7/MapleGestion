@@ -6,7 +6,7 @@ import { DB } from '../db/db.module';
 import { clients, commissionAgents, commissions, contacts, opportunities, orders, products, quotes, rejectionReasons, users, Quote } from '../db/schema';
 
 export const OPEN_OPPORTUNITY = ['pendiente', 'enviada'] as const;
-const EDITABLE_QUOTE = ['borrador', 'cotizado', 'enviado'] as const;
+const EDITABLE_QUOTE = ['borrador', 'pendiente', 'cotizado', 'enviado'] as const;
 
 export type OpportunityInput = {
   clientId: number;

@@ -31,7 +31,7 @@ const oppBody = z.object({
 });
 
 const listQuery = pageQuery.extend({
-  status: z.enum(['pendiente', 'enviada', 'aprobada', 'cancelada', 'denegada']).optional(),
+  status: z.enum(['pendiente', 'enviada', 'aprobada', 'cancelada', 'denegada', 'cerrada']).optional(),
   from: isoDate.optional(),
   to: isoDate.optional(),
   clientId: z.coerce.number().int().positive().optional(),
