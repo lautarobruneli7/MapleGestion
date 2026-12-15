@@ -3,6 +3,8 @@ import { AnyPgColumn, boolean, date, integer, jsonb, numeric, pgEnum, pgTable, p
 export const roleEnum = pgEnum('role', ['admin', 'operador', 'consulta']);
 
 export const users = pgTable('users', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: uuid('id').primaryKey().defaultRandom(),
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
@@ -31,6 +33,8 @@ const pct = (name: string) => numeric(name, { precision: 6, scale: 2 }).notNull(
 const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
 export const paymentMethods = pgTable('payment_methods', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   fixedSurchargeArs: money('fixed_surcharge_ars').notNull().default('0'),
@@ -41,6 +45,8 @@ export const paymentMethods = pgTable('payment_methods', {
 });
 
 export const quoteTypes = pgTable('quote_types', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   marginPct: pct('margin_pct'),
@@ -62,6 +68,8 @@ export const commissionAgents = pgTable('commission_agents', {
 });
 
 export const clients = pgTable('clients', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   type: clientTypeEnum('type').notNull().default('contacto'),
   name: text('name').notNull(),
@@ -80,10 +88,13 @@ export const clients = pgTable('clients', {
   paymentMethodId: integer('payment_method_id').references(() => paymentMethods.id),
   active: boolean('active').notNull().default(true),
   notes: text('notes'),
+  categories: text('categories').array().notNull().default([]),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const contacts = pgTable('contacts', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   clientId: integer('client_id').notNull().references(() => clients.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
@@ -95,26 +106,33 @@ export const contacts = pgTable('contacts', {
 });
 
 export const products = pgTable('products', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   description: text('description'),
   vatRate: numeric('vat_rate', { precision: 5, scale: 2 }).notNull().default('21'),
   vatExempt: boolean('vat_exempt').notNull().default(false),
   active: boolean('active').notNull().default(true),
+  categories: text('categories').array().notNull().default([]),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const rejectionReasons = pgTable('rejection_reasons', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   active: boolean('active').notNull().default(true),
 });
 
 export const opportunityStatusEnum = pgEnum('opportunity_status', [
-  'pendiente', 'enviada', 'aprobada', 'cancelada', 'denegada',
+  'pendiente', 'enviada', 'aprobada', 'cancelada', 'denegada', 'cerrada',
 ]);
 
 export const opportunities = pgTable('opportunities', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   clientId: integer('client_id').notNull().references(() => clients.id),
   contactId: integer('contact_id').references(() => contacts.id),
@@ -134,10 +152,12 @@ export const opportunities = pgTable('opportunities', {
 });
 
 export const quoteStatusEnum = pgEnum('quote_status', [
-  'borrador', 'cotizado', 'enviado', 'aprobado', 'denegado', 'omitido', 'vencido',
+  'borrador', 'cotizado', 'enviado', 'aprobado', 'denegado', 'omitido', 'vencido', 'pendiente',
 ]);
 
 export const quotes = pgTable('quotes', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   opportunityId: integer('opportunity_id').notNull().references(() => opportunities.id, { onDelete: 'cascade' }),
   quantity: integer('quantity').notNull(),
@@ -160,6 +180,8 @@ export const orderStatusEnum = pgEnum('order_status', [
 ]);
 
 export const orders = pgTable('orders', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   opportunityId: integer('opportunity_id').notNull().references(() => opportunities.id),
   quoteId: integer('quote_id').notNull().unique().references(() => quotes.id),
@@ -243,6 +265,8 @@ export const settings = pgTable('settings', {
 // ---------- Recursos ----------
 
 export const sectors = pgTable('sectors', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   sequence: integer('sequence').notNull().default(0),
@@ -250,6 +274,8 @@ export const sectors = pgTable('sectors', {
 });
 
 export const areas = pgTable('areas', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   sectorId: integer('sector_id').references(() => sectors.id),
@@ -262,6 +288,8 @@ export const machineTypeEnum = pgEnum('machine_type', [
 ]);
 
 export const machines = pgTable('machines', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   type: machineTypeEnum('type').notNull(),
@@ -279,6 +307,8 @@ export const machines = pgTable('machines', {
 });
 
 export const dies = pgTable('dies', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   code: text('code').notNull().unique(),
   name: text('name').notNull(),
@@ -305,6 +335,8 @@ export const cylinders = pgTable('cylinders', {
 // ---------- Stock ----------
 
 export const warehouses = pgTable('warehouses', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   address: text('address'),
@@ -312,6 +344,8 @@ export const warehouses = pgTable('warehouses', {
 });
 
 export const suppliers = pgTable('suppliers', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   legalName: text('legal_name'),
@@ -327,6 +361,8 @@ export const itemKindEnum = pgEnum('item_kind', ['material', 'insumo', 'articulo
 
 /** Materiales (papeles y sustratos), insumos (tintas, chapas, barnices) y artículos varios. */
 export const items = pgTable('items', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   kind: itemKindEnum('kind').notNull(),
   name: text('name').notNull(),
@@ -345,6 +381,8 @@ export const items = pgTable('items', {
 });
 
 export const lots = pgTable('lots', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   itemId: integer('item_id').notNull().references(() => items.id),
   warehouseId: integer('warehouse_id').notNull().references(() => warehouses.id),
@@ -359,6 +397,8 @@ export const lots = pgTable('lots', {
 export const movementTypeEnum = pgEnum('movement_type', ['ingreso', 'egreso', 'ajuste', 'consumo', 'transferencia']);
 
 export const stockMovements = pgTable('stock_movements', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   itemId: integer('item_id').notNull().references(() => items.id),
   warehouseId: integer('warehouse_id').notNull().references(() => warehouses.id),
@@ -378,6 +418,8 @@ export const requisitionStatusEnum = pgEnum('requisition_status', [
 
 /** Suministros: material o insumo que necesita una orden. */
 export const requisitions = pgTable('requisitions', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   orderId: integer('order_id').notNull().references(() => orders.id),
   itemId: integer('item_id').notNull().references(() => items.id),
@@ -395,6 +437,8 @@ export const requisitions = pgTable('requisitions', {
 export const ticketStatusEnum = pgEnum('ticket_status', ['en_cola', 'pendiente', 'activo', 'pausado', 'terminado', 'anulado']);
 
 export const tickets = pgTable('tickets', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   orderId: integer('order_id').notNull().references(() => orders.id),
   sectorId: integer('sector_id').notNull().references(() => sectors.id),
@@ -444,6 +488,8 @@ export const routineTasks = pgTable('routine_tasks', {
 });
 
 export const workSessions = pgTable('work_sessions', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id),
   ticketId: integer('ticket_id').references(() => tickets.id),
@@ -538,6 +584,8 @@ export const invoiceLines = pgTable('invoice_lines', {
 export const shipmentStatusEnum = pgEnum('shipment_status', ['sin_confirmar', 'pendiente', 'coordinada', 'facturada', 'en_transito', 'entregada']);
 
 export const shipments = pgTable('shipments', {
+  /** Referencia del registro de origen en Maple (importación). Null si se creó acá. */
+  mapleRef: text('maple_ref').unique(),
   id: serial('id').primaryKey(),
   orderId: integer('order_id').notNull().references(() => orders.id),
   quantity: integer('quantity').notNull(),

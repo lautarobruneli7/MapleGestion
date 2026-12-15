@@ -16,10 +16,12 @@ export const OPP_STATUS: Record<string, Label> = {
   aprobada: { label: 'Aprobada', color: '#2e8540' },
   cancelada: { label: 'Cancelada', color: '#808080' },
   denegada: { label: 'Denegada', color: '#b54708' },
+  cerrada: { label: 'Cerrada', color: '#5f5f5f' },
 };
 
 export const QUOTE_STATUS: Record<string, Label> = {
   borrador: { label: 'Borrador', color: '#808080' },
+  pendiente: { label: 'Pendiente', color: '#d92d20' },
   cotizado: { label: 'Cotizado', color: '#c27a00' },
   enviado: { label: 'Enviado', color: '#3b63d6' },
   aprobado: { label: 'Aprobado', color: '#2e8540' },
