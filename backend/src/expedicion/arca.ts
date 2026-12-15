@@ -170,6 +170,11 @@ export class ArcaClient {
     return { ...value, cuit: cfg.cuit };
   }
 
+  /** Valida la configuración y deja el ticket de acceso en caché antes de una operación. */
+  async prepare() {
+    await this.ticket();
+  }
+
   async lastAuthorized(pointOfSale: number, voucherType: number) {
     const t = await this.ticket();
     const xml = `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ar="${FE_NS}"><soapenv:Body><ar:FECompUltimoAutorizado><ar:Auth><ar:Token>${esc(t.token)}</ar:Token><ar:Sign>${esc(t.sign)}</ar:Sign><ar:Cuit>${t.cuit}</ar:Cuit></ar:Auth><ar:PtoVta>${pointOfSale}</ar:PtoVta><ar:CbteTipo>${voucherType}</ar:CbteTipo></ar:FECompUltimoAutorizado></soapenv:Body></soapenv:Envelope>`;

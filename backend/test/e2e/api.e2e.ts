@@ -169,6 +169,21 @@ describe('circuito comercial: presupuesto → aprobación → orden', () => {
   });
 });
 
+describe('página pública de cotización', () => {
+  it('el token del enlace no queda en la auditoría', async () => {
+    const o = await api('POST', '/opportunities', admin, { clientId: ctx.clientId, productId: ctx.productId, quotes: [{ quantity: 500, amount: 30000 }] });
+    const mail = await api('POST', `/opportunities/${o.body.id}/email`, admin, { recipients: ['cliente@test.local'], subject: 'Cotización', message: 'Hola' });
+    assert.equal(mail.status, 201);
+    const token = String(mail.body.link).split('/').pop()!;
+    assert.equal((await api('GET', `/public/quotes/${token}`)).status, 200);
+    assert.equal((await api('POST', `/public/quotes/${token}/respond`, undefined, { action: 'consultar', comment: '¿Plazo?' })).status, 201);
+    const audit = await api('GET', '/audit?rows=50', admin);
+    const paths: string[] = audit.body.items.map((i: { path: string }) => i.path);
+    assert.ok(paths.includes('/public/quotes/***/respond'));
+    assert.ok(!paths.some((p) => p.includes(token)));
+  });
+});
+
 describe('stock', () => {
   it('dos egresos simultáneos no dejan el depósito en negativo', async () => {
     const w = await api('POST', '/warehouses', admin, { name: 'Central' });

@@ -13,6 +13,8 @@ import { ArcaClient } from './arca';
 import { arcaAmounts, voucherFor } from './invoice-rules';
 import { queryDate, queryEnum, queryInt } from '../common/query';
 
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
 /** Clave de bloqueo consultivo (pg_advisory_xact_lock) para la numeración de comprobantes en ARCA. */
 const ARCA_NUMBERING_LOCK = 7301;
 
@@ -265,12 +267,18 @@ export class ExpedicionController {
   @Post('invoices/:id/authorize')
   async authorize(@Param('id') id: string) {
     const iid = parse(idParam, id);
+    // El ticket de WSAA se obtiene antes de abrir la transacción: así no se retienen
+    // conexión ni bloqueos durante esa llamada (y sin configuración falla enseguida con 503).
+    await this.arca.prepare();
     return this.db.transaction(async (tx) => {
+      // Si otro pedido tiene tomada la factura o la numeración, se espera poco y se responde error.
+      await tx.execute(sql`set local lock_timeout = '10s'`);
       const [inv] = await tx.select().from(invoices).where(eq(invoices.id, iid)).for('update');
       if (!inv) throw new NotFoundException('Factura inexistente');
       if (inv.status !== 'borrador' && inv.status !== 'rechazada') throw new ConflictException(`La factura está ${inv.status}`);
-      await tx.execute(sql`select pg_advisory_xact_lock(${ARCA_NUMBERING_LOCK}, ${inv.pointOfSale * 100 + inv.voucherType})`);
       const lines = await tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, iid));
+      await this.ensureNotInvoicedElsewhere(tx, iid, lines.map((l) => l.orderId).filter((o): o is number => o !== null));
+      await tx.execute(sql`select pg_advisory_xact_lock(${ARCA_NUMBERING_LOCK}, ${inv.pointOfSale * 100 + inv.voucherType})`);
       const { net, exempt, vat, total } = arcaAmounts(inv.voucherType, inv.total, lines);
 
       const res = await this.arca.authorize({
@@ -297,6 +305,22 @@ export class ExpedicionController {
       if (ok) await tx.update(shipments).set({ status: 'facturada' }).where(and(eq(shipments.invoiceId, iid), inArray(shipments.status, ['sin_confirmar', 'pendiente', 'coordinada'])));
       return u;
     });
+  }
+
+  /**
+   * Una factura rechazada no cuenta como "facturada", así que sus órdenes pueden ir a otra factura.
+   * Antes de autorizar se bloquean las órdenes y se verifica que ninguna esté en otra factura
+   * vigente (borrador o autorizada): evita dos comprobantes autorizados por la misma orden.
+   */
+  private async ensureNotInvoicedElsewhere(tx: Tx, invoiceId: number, orderIds: number[]) {
+    if (!orderIds.length) return;
+    await tx.select({ id: orders.id }).from(orders).where(inArray(orders.id, orderIds)).orderBy(asc(orders.id)).for('update');
+    const [other] = await tx
+      .select({ orderId: invoiceLines.orderId, invoiceId: invoices.id })
+      .from(invoiceLines)
+      .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
+      .where(and(inArray(invoiceLines.orderId, orderIds), ne(invoices.id, invoiceId), inArray(invoices.status, ['borrador', 'autorizada'])));
+    if (other) throw new ConflictException(`La orden ${other.orderId} ya está en la factura ${other.invoiceId}; anulá una de las dos`);
   }
 
   /** Solo se anulan borradores o rechazadas; una autorizada se anula con nota de crédito (etapa siguiente). */

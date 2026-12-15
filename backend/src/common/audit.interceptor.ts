@@ -22,7 +22,8 @@ export class AuditInterceptor implements NestInterceptor {
 
   intercept(ctx: ExecutionContext, next: CallHandler) {
     const req = ctx.switchToHttp().getRequest();
-    const path: string = req.originalUrl.split('?')[0].replace(/^\/api/, '');
+    // El token de la página pública de cotización da acceso a aprobarla: no se guarda ni se difunde.
+    const path: string = req.originalUrl.split('?')[0].replace(/^\/api/, '').replace(/^\/public\/quotes\/[^/]+/, '/public/quotes/***');
     // Lecturas y cálculos que no modifican datos no se auditan.
     if (req.method === 'GET' || READ_ONLY_POSTS.has(path)) return next.handle();
     const write = (status: number) =>
