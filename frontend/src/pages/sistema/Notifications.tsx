@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { api } from '../../api';
@@ -35,9 +36,11 @@ export function NotificationBell() {
   };
   return (
     <div className="bell" ref={ref}>
-      <button className="secondary" aria-label="Notificaciones" onClick={() => setOpen(!open)}>🔔{unread > 0 && <span className="count">{unread}</span>}</button>
+      <button className="icon-btn" aria-label={`Notificaciones${unread ? ` (${unread} sin leer)` : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Bell size={18} />{unread > 0 && <span className="count">{unread > 99 ? '99+' : unread}</span>}
+      </button>
       {open && (
-        <div className="dropdown">
+        <div className="dropdown pop">
           {n.data?.items.slice(0, 8).map((x) => (
             <button key={x.id} className={`item ${x.readAt ? '' : 'unread'}`} onClick={() => go(x)}>
               <strong>{x.title}</strong>{x.body && <span>{x.body}</span>}<small>{dateTime(x.createdAt)}</small>

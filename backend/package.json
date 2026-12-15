@@ -9,9 +9,11 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed.ts",
+    "import:maple": "tsx src/db/maple/importar.ts",
+    "test:maple": "tsx --test src/db/maple/mapeos.test.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p . && tsc -p test",
-    "test": "tsx --test test/unit/*.test.ts",
+    "test": "tsx --test test/unit/*.test.ts src/db/maple/mapeos.test.ts",
     "test:e2e": "nest build && tsx --test --test-concurrency=1 test/e2e/*.e2e.ts"
   },
   "dependencies": {

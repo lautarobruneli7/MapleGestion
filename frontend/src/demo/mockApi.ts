@@ -17,7 +17,7 @@ type Ctx = { db: DemoDb; params: string[]; query: URLSearchParams; body: Body };
 type Handler = (c: Ctx) => unknown;
 
 const OPEN_OPPORTUNITY = ['pendiente', 'enviada'];
-const EDITABLE_QUOTE = ['borrador', 'cotizado', 'enviado'];
+const EDITABLE_QUOTE = ['borrador', 'pendiente', 'cotizado', 'enviado'];
 const ORDER_STATUSES = ['en_espera', 'archivos_recibidos', 'pendiente', 'diseno_a_confirmar', 'archivo_ok', 'en_produccion', 'terminado', 'entregado', 'anulado'];
 const FINAL_ORDER = ['entregado', 'anulado'];
 

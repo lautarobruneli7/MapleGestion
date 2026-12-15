@@ -3,3 +3,6 @@ dist/
 .env
 *.log
 _site/
+
+# Datos reales exportados de Maple: nunca al repo
+backend/data/
