@@ -1,10 +1,12 @@
 import { Body, ConflictException, Controller, Delete, Get, Inject, NotFoundException, Param, Post, Put, Query, Type } from '@nestjs/common';
 import { and, asc, count, eq, getTableColumns, ilike, or, SQL } from 'drizzle-orm';
-import type { PgTable } from 'drizzle-orm/pg-core';
+import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { ZodObject, ZodRawShape } from 'zod';
 import type { Db } from '../db/client';
 import { DB } from '../db/db.module';
-import { pageQuery, parse } from './validation';
+import { queryEnum, queryInt, queryUuid } from './query';
+import { ApiZodBody } from './swagger';
+import { idParam, pageQuery, parse } from './validation';
 
 type CrudOptions = {
   path: string;
@@ -18,6 +20,14 @@ type CrudOptions = {
   /** Si es true, al marcar un registro como default se desmarcan los demás. */
   singleDefault?: boolean;
 };
+
+/** Valida un filtro de igualdad según el tipo de la columna, para responder 400 y no 500. */
+function filterValue(col: PgColumn, q: Record<string, string>, key: string): string | number | undefined {
+  if (col.enumValues?.length) return queryEnum(q, key, col.enumValues);
+  if (col.dataType === 'number') return queryInt(q, key);
+  if (col.columnType === 'PgUUID') return queryUuid(q, key);
+  return q[key] === '' ? undefined : q[key];
+}
 
 /**
  * Genera un controlador ABM estándar: listado paginado con búsqueda y filtros,
@@ -36,7 +46,10 @@ export function crudController(o: CrudOptions): Type<unknown> {
       const { page, rows } = parse(pageQuery, q);
       const where: SQL[] = [];
       if (q.search && o.search?.length) where.push(or(...o.search.map((c) => ilike(cols[c], `%${q.search}%`)))!);
-      for (const f of o.filters ?? []) if (q[f] !== undefined && q[f] !== '') where.push(eq(cols[f], q[f]));
+      for (const f of o.filters ?? []) {
+        const value = filterValue(cols[f], q, f);
+        if (value !== undefined) where.push(eq(cols[f], value));
+      }
       if (cols.active && q.active !== 'all') where.push(eq(cols.active, q.active !== 'false'));
       const cond = where.length ? and(...where) : undefined;
       const [items, [{ total }]] = await Promise.all([
@@ -48,27 +61,29 @@ export function crudController(o: CrudOptions): Type<unknown> {
 
     @Get(':id')
     async get(@Param('id') pid: string) {
-      const [r] = await this.db.select().from(o.table as any).where(eq(id, Number(pid)));
+      const [r] = await this.db.select().from(o.table as any).where(eq(id, parse(idParam, pid)));
       if (!r) throw new NotFoundException('Registro inexistente');
       return r;
     }
 
     @Post()
+    @ApiZodBody(o.schema)
     async create(@Body() body: unknown) {
       const data = parse(o.schema, body);
       return this.db.transaction(async (tx) => {
-        if (o.singleDefault && (data as any).isDefault) await tx.update(o.table).set({ isDefault: false } as any);
-        const [r] = await tx.insert(o.table).values(data as any).returning();
+        if (o.singleDefault && (data as any).isDefault) await tx.update(o.table).set({ isDefault: false });
+        const [r] = await tx.insert(o.table).values(data).returning();
         return r;
       });
     }
 
     @Put(':id')
+    @ApiZodBody(o.schema)
     async update(@Param('id') pid: string, @Body() body: unknown) {
       const data = parse(o.schema, body);
       return this.db.transaction(async (tx) => {
-        if (o.singleDefault && (data as any).isDefault) await tx.update(o.table).set({ isDefault: false } as any);
-        const [r] = await tx.update(o.table).set(data as any).where(eq(id, Number(pid))).returning();
+        if (o.singleDefault && (data as any).isDefault) await tx.update(o.table).set({ isDefault: false });
+        const [r] = await tx.update(o.table).set(data).where(eq(id, parse(idParam, pid))).returning();
         if (!r) throw new NotFoundException('Registro inexistente');
         return r;
       });
@@ -77,7 +92,7 @@ export function crudController(o: CrudOptions): Type<unknown> {
     @Delete(':id')
     async remove(@Param('id') pid: string) {
       try {
-        const [r] = await this.db.delete(o.table).where(eq(id, Number(pid))).returning();
+        const [r] = await this.db.delete(o.table).where(eq(id, parse(idParam, pid))).returning();
         if (!r) throw new NotFoundException('Registro inexistente');
         return { ok: true };
       } catch (e: any) {

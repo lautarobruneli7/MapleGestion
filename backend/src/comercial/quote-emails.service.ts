@@ -146,7 +146,7 @@ export class QuoteEmailsService {
     if (!view.canRespond) throw new ConflictException('Esta cotización ya no admite respuestas');
     const e = await this.byToken(token);
     const [opp] = await this.db.select().from(opportunities).where(eq(opportunities.id, e.opportunityId));
-    let summary = '';
+    let summary: string;
     if (input.action === 'aprobar') {
       if (!input.quoteId || !view.quotes.some((q) => q.id === input.quoteId)) throw new BadRequestException('Elegí una de las cantidades cotizadas');
       const order = await this.opps.approve(e.opportunityId, input.quoteId, null, e.sentById);

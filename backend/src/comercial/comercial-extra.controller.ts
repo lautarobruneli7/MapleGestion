@@ -1,4 +1,5 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Inject, Param, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Inject, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { and, count, desc, eq, gte, inArray, lt, SQL, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { Auth } from '../common/auth.decorator';
@@ -8,6 +9,7 @@ import type { Db } from '../db/client';
 import { DB } from '../db/db.module';
 import { clients, commissionAgents, commissions, opportunities, orders, quotes, users } from '../db/schema';
 import { QuoteEmailsService } from './quote-emails.service';
+import { queryEnum, queryInt, queryUuid } from '../common/query';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
@@ -41,12 +43,16 @@ export class ComercialExtraController {
   }
 
   @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get('public/quotes/:token')
   publicQuote(@Param('token') token: string) {
     return this.emails.publicView(token);
   }
 
   @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('public/quotes/:token/respond')
   publicRespond(@Param('token') token: string, @Body() body: unknown) {
     return this.emails.respond(
@@ -60,9 +66,12 @@ export class ComercialExtraController {
   async listCommissions(@Query() q: Record<string, string>) {
     const { page, rows } = parse(pageQuery, q);
     const cond: SQL[] = [];
-    if (q.status) cond.push(eq(commissions.status, q.status as 'pendiente'));
-    if (q.userId) cond.push(eq(commissions.userId, q.userId));
-    if (q.agentId) cond.push(eq(commissions.agentId, Number(q.agentId)));
+    const status = queryEnum(q, 'status', commissions.status.enumValues);
+    const userId = queryUuid(q, 'userId');
+    const agentId = queryInt(q, 'agentId');
+    if (status) cond.push(eq(commissions.status, status));
+    if (userId) cond.push(eq(commissions.userId, userId));
+    if (agentId) cond.push(eq(commissions.agentId, agentId));
     const where = cond.length ? and(...cond) : undefined;
     const [items, [{ total }], totals] = await Promise.all([
       this.db

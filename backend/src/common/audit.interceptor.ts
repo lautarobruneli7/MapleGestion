@@ -5,11 +5,14 @@ import { DB } from '../db/db.module';
 import { auditLog } from '../db/schema';
 import { EventBus } from './events';
 
-const SECRET = /pass(word)?/i;
+const SECRET = /pass(word)?|secret|token/i;
 const READ_ONLY_POSTS = new Set(['/quoter/calculate']);
-const redact = (body: unknown): unknown => {
-  if (!body || typeof body !== 'object') return body ?? null;
-  return Object.fromEntries(Object.entries(body).map(([k, v]) => [k, SECRET.test(k) ? '***' : v]));
+/** Oculta contraseñas en cualquier nivel del cuerpo (objetos y listas anidados). */
+export const redact = (body: unknown): unknown => {
+  if (body === undefined || body === null) return null;
+  if (Array.isArray(body)) return body.map(redact);
+  if (typeof body !== 'object') return body;
+  return Object.fromEntries(Object.entries(body).map(([k, v]) => [k, SECRET.test(k) ? '***' : redact(v)]));
 };
 
 /** Registra cada operación de escritura en la auditoría y avisa por tiempo real. */
@@ -25,16 +28,16 @@ export class AuditInterceptor implements NestInterceptor {
     const write = (status: number) =>
       this.db
         .insert(auditLog)
-        .values({ userId: req.auth?.sub ?? null, method: req.method, path, status, payload: redact(req.body) as object })
+        .values({ userId: req.auth?.sub ?? null, method: req.method, path, status, payload: redact(req.body) })
         .catch(() => undefined);
     return next.handle().pipe(
       tap(() => {
-        write(ctx.switchToHttp().getResponse().statusCode);
+        void write(ctx.switchToHttp().getResponse().statusCode);
         const topic = path.split('/').filter(Boolean)[0];
         this.bus.emit({ topic: `changed:${topic}`, data: { path, by: req.auth?.sub } });
       }),
       catchError((err) => {
-        write(err?.status ?? 500);
+        void write(err?.status ?? 500);
         return throwError(() => err);
       }),
     );

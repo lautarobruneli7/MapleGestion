@@ -2,12 +2,14 @@ import { BadRequestException, Body, ConflictException, Controller, ForbiddenExce
 import bcrypt from 'bcryptjs';
 import { and, asc, count, desc, eq, inArray, isNull, SQL } from 'drizzle-orm';
 import { z } from 'zod';
+import { ApiZodBody } from '../common/swagger';
 import { Auth } from '../common/auth.decorator';
 import type { AuthInfo } from '../common/auth.guard';
 import { optUuid, pageQuery, parse, pctStr, reqText } from '../common/validation';
 import type { Db } from '../db/client';
 import { DB } from '../db/db.module';
 import { auditLog, comments, jobProfiles, notifications, settings, userJobProfiles, users } from '../db/schema';
+import { isUuid, queryUuid } from '../common/query';
 
 const adminOnly = (a: AuthInfo) => {
   if (a.role !== 'admin') throw new ForbiddenException('Solo un administrador puede hacer esto');
@@ -60,6 +62,7 @@ export class SistemaController {
   }
 
   @Post('users')
+  @ApiZodBody(userBody)
   async createUser(@Body() body: unknown, @Auth() a: AuthInfo) {
     adminOnly(a);
     const { password, jobProfileIds, ...data } = parse(userBody, body);
@@ -75,8 +78,10 @@ export class SistemaController {
   }
 
   @Put('users/:id')
+  @ApiZodBody(userBody)
   async updateUser(@Param('id') id: string, @Body() body: unknown, @Auth() a: AuthInfo) {
     adminOnly(a);
+    if (!isUuid(id)) throw new BadRequestException('id: identificador inválido');
     const { password, jobProfileIds, ...data } = parse(userBody, body);
     if (id === a.sub && (data.role !== 'admin' || !data.active)) throw new BadRequestException('No podés quitarte el rol de administrador ni desactivarte');
     return this.db.transaction(async (tx) => {
@@ -186,7 +191,8 @@ export class SistemaController {
     adminOnly(a);
     const { page, rows } = parse(pageQuery, q);
     const cond: SQL[] = [];
-    if (q.userId) cond.push(eq(auditLog.userId, q.userId));
+    const userId = queryUuid(q, 'userId');
+    if (userId) cond.push(eq(auditLog.userId, userId));
     const where = cond.length ? and(...cond) : undefined;
     const [items, [{ total }]] = await Promise.all([
       this.db

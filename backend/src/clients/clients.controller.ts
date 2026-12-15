@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Db } from '../db/client';
 import { DB } from '../db/db.module';
 import { clients, contacts, users } from '../db/schema';
+import { ApiZodBody } from '../common/swagger';
 import { idParam, optText, pageQuery, parse } from '../common/validation';
 
 const clientBody = z.object({
@@ -73,6 +74,7 @@ export class ClientsController {
   }
 
   @Post()
+  @ApiZodBody(clientBody)
   async create(@Body() body: unknown) {
     const data = parse(clientBody, body);
     const [c] = await this.db.insert(clients).values(data).returning();
@@ -80,6 +82,7 @@ export class ClientsController {
   }
 
   @Put(':id')
+  @ApiZodBody(clientBody)
   async update(@Param('id') id: string, @Body() body: unknown) {
     const data = parse(clientBody, body);
     const [c] = await this.db.update(clients).set(data).where(eq(clients.id, parse(idParam, id))).returning();
@@ -88,6 +91,7 @@ export class ClientsController {
   }
 
   @Post(':id/contacts')
+  @ApiZodBody(contactBody)
   async addContact(@Param('id') id: string, @Body() body: unknown) {
     const clientId = parse(idParam, id);
     const data = parse(contactBody, body);
@@ -99,6 +103,7 @@ export class ClientsController {
   }
 
   @Put(':id/contacts/:contactId')
+  @ApiZodBody(contactBody)
   async updateContact(@Param('id') id: string, @Param('contactId') contactId: string, @Body() body: unknown) {
     const clientId = parse(idParam, id);
     const data = parse(contactBody, body);

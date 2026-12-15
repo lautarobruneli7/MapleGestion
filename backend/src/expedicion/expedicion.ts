@@ -9,10 +9,14 @@ import type { Db } from '../db/client';
 import { DB } from '../db/db.module';
 import { clients, invoiceLines, invoices, opportunities, orders, products, settings, shipments } from '../db/schema';
 import { DEFAULT_SETTINGS } from '../sistema/sistema.controller';
-import { ArcaClient, IVA_IDS } from './arca';
+import { ArcaClient } from './arca';
+import { arcaAmounts, voucherFor } from './invoice-rules';
+import { queryDate, queryEnum, queryInt } from '../common/query';
+
+/** Clave de bloqueo consultivo (pg_advisory_xact_lock) para la numeración de comprobantes en ARCA. */
+const ARCA_NUMBERING_LOCK = 7301;
 
 const FLOW = ['sin_confirmar', 'pendiente', 'coordinada', 'facturada', 'en_transito', 'entregada'] as const;
-type ShipmentStatus = (typeof FLOW)[number];
 
 /** Tipo de documento ARCA según lo cargado en el cliente. */
 const docTypeFor = (docType: string | null, docNumber: string | null) => {
@@ -32,9 +36,12 @@ export class ExpedicionController {
   async list(@Query() q: Record<string, string>) {
     const { page, rows } = parse(pageQuery.extend({ rows: z.coerce.number().int().min(1).max(500).default(50) }), q);
     const cond: SQL[] = [];
-    if (q.status) cond.push(eq(shipments.status, q.status as ShipmentStatus));
-    if (q.date) cond.push(eq(shipments.scheduledDate, q.date));
-    if (q.orderId) cond.push(eq(shipments.orderId, Number(q.orderId)));
+    const status = queryEnum(q, 'status', shipments.status.enumValues);
+    const date = queryDate(q, 'date');
+    const orderId = queryInt(q, 'orderId');
+    if (status) cond.push(eq(shipments.status, status));
+    if (date) cond.push(eq(shipments.scheduledDate, date));
+    if (orderId) cond.push(eq(shipments.orderId, orderId));
     if (q.open === 'true') cond.push(ne(shipments.status, 'entregada'));
     const where = cond.length ? and(...cond) : undefined;
     const [list, [{ total }]] = await Promise.all([
@@ -152,8 +159,10 @@ export class ExpedicionController {
   async invoicesList(@Query() q: Record<string, string>) {
     const { page, rows } = parse(pageQuery, q);
     const cond: SQL[] = [];
-    if (q.status) cond.push(eq(invoices.status, q.status as 'borrador'));
-    if (q.clientId) cond.push(eq(invoices.clientId, Number(q.clientId)));
+    const status = queryEnum(q, 'status', invoices.status.enumValues);
+    const clientId = queryInt(q, 'clientId');
+    if (status) cond.push(eq(invoices.status, status));
+    if (clientId) cond.push(eq(invoices.clientId, clientId));
     const where = cond.length ? and(...cond) : undefined;
     const [list, [{ total }]] = await Promise.all([
       this.db
@@ -191,6 +200,9 @@ export class ExpedicionController {
   async createInvoice(@Body() body: unknown, @Auth() a: AuthInfo) {
     const d = parse(z.object({ orderIds: z.array(z.number().int()).min(1).max(50), issueDate: optDate }), body);
     return this.db.transaction(async (tx) => {
+      // Bloquea las órdenes (en orden de id para evitar deadlocks): dos facturas simultáneas
+      // de la misma orden se serializan y la segunda ve la primera en el control de "ya facturada".
+      await tx.select({ id: orders.id }).from(orders).where(inArray(orders.id, d.orderIds)).orderBy(asc(orders.id)).for('update');
       const os = await tx
         .select({ o: orders, product: products.name, client: clients })
         .from(orders)
@@ -211,8 +223,7 @@ export class ExpedicionController {
       const client = os[0].client;
       const sets = Object.fromEntries((await tx.select().from(settings)).map((s) => [s.key, s.value]));
       const companyIva = (sets.companyIvaCondition ?? 'RI') as string;
-      // RI a RI: A; RI a otros: B; monotributista: C (sin IVA discriminado)
-      const voucherType = companyIva === 'MONO' ? 11 : client.ivaCondition === 1 ? 1 : 6;
+      const { voucherType, letter } = voucherFor(companyIva, client.ivaCondition);
       const lines = os.map(({ o, product }) => {
         const net = Number(o.amount);
         return { orderId: o.id, description: `${product} - Orden Nº ${o.id}`, quantity: String(o.quantity), unitPrice: (net / o.quantity).toFixed(4), vatRate: o.vatExempt || voucherType === 11 ? '0' : o.vatRate, net: net.toFixed(2) };
@@ -225,7 +236,7 @@ export class ExpedicionController {
         .insert(invoices)
         .values({
           clientId: client.id,
-          letter: voucherType === 1 ? 'A' : voucherType === 11 ? 'C' : 'B',
+          letter,
           voucherType,
           pointOfSale: Number(sets.invoicePointOfSale ?? DEFAULT_SETTINGS.invoicePointOfSale),
           issueDate: d.issueDate ?? new Date().toISOString().slice(0, 10),
@@ -245,66 +256,61 @@ export class ExpedicionController {
     });
   }
 
-  /** Pide el CAE a ARCA. Si ARCA rechaza, la factura queda "rechazada" con los mensajes. */
+  /**
+   * Pide el CAE a ARCA. Si ARCA rechaza, la factura queda "rechazada" con los mensajes.
+   * Todo corre en una transacción que bloquea la factura (dos pedidos simultáneos no pueden
+   * pedir dos CAE) y la numeración del punto de venta y tipo de comprobante (ARCA asigna
+   * último + 1, así que dos facturas distintas tampoco pueden pedir el mismo número a la vez).
+   */
   @Post('invoices/:id/authorize')
   async authorize(@Param('id') id: string) {
     const iid = parse(idParam, id);
-    const [inv] = await this.db.select().from(invoices).where(eq(invoices.id, iid));
-    if (!inv) throw new NotFoundException('Factura inexistente');
-    if (inv.status !== 'borrador' && inv.status !== 'rechazada') throw new ConflictException(`La factura está ${inv.status}`);
-    const lines = await this.db.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, iid));
-    const byRate = new Map<string, { base: number; amount: number }>();
-    let exempt = 0;
-    for (const l of lines) {
-      const rate = String(Number(l.vatRate));
-      if (inv.voucherType !== 11 && rate === '0') { exempt += Number(l.net); continue; }
-      const cur = byRate.get(rate) ?? { base: 0, amount: 0 };
-      cur.base += Number(l.net);
-      cur.amount += (Number(l.net) * Number(rate)) / 100;
-      byRate.set(rate, cur);
-    }
-    const vat = inv.voucherType === 11 ? [] : [...byRate.entries()].map(([rate, v]) => {
-      if (!IVA_IDS[rate]) throw new BadRequestException(`Alícuota de IVA no soportada por ARCA: ${rate}%`);
-      return { id: IVA_IDS[rate], base: Math.round(v.base * 100) / 100, amount: Math.round(v.amount * 100) / 100 };
-    });
-    const net = inv.voucherType === 11 ? Number(inv.total) : vat.reduce((s, a) => s + a.base, 0);
-    const total = Math.round((net + exempt + vat.reduce((s, a) => s + a.amount, 0)) * 100) / 100;
+    return this.db.transaction(async (tx) => {
+      const [inv] = await tx.select().from(invoices).where(eq(invoices.id, iid)).for('update');
+      if (!inv) throw new NotFoundException('Factura inexistente');
+      if (inv.status !== 'borrador' && inv.status !== 'rechazada') throw new ConflictException(`La factura está ${inv.status}`);
+      await tx.execute(sql`select pg_advisory_xact_lock(${ARCA_NUMBERING_LOCK}, ${inv.pointOfSale * 100 + inv.voucherType})`);
+      const lines = await tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, iid));
+      const { net, exempt, vat, total } = arcaAmounts(inv.voucherType, inv.total, lines);
 
-    const res = await this.arca.authorize({
-      pointOfSale: inv.pointOfSale,
-      voucherType: inv.voucherType,
-      concept: 1,
-      docType: inv.docType,
-      docNumber: inv.docNumber,
-      issueDate: inv.issueDate,
-      ivaCondition: inv.ivaCondition,
-      currency: inv.currency === 'USD' ? 'DOL' : 'PES',
-      rate: Number(inv.usdRate),
-      net,
-      exempt,
-      vat,
-      total,
+      const res = await this.arca.authorize({
+        pointOfSale: inv.pointOfSale,
+        voucherType: inv.voucherType,
+        concept: 1,
+        docType: inv.docType,
+        docNumber: inv.docNumber,
+        issueDate: inv.issueDate,
+        ivaCondition: inv.ivaCondition,
+        currency: inv.currency === 'USD' ? 'DOL' : 'PES',
+        rate: Number(inv.usdRate),
+        net,
+        exempt,
+        vat,
+        total,
+      });
+      const ok = res.result === 'A' || res.result === 'P';
+      const [u] = await tx
+        .update(invoices)
+        .set({ status: ok ? 'autorizada' : 'rechazada', number: ok ? res.number : inv.number, cae: res.cae, caeDueDate: res.caeDue, arcaResult: res.result, arcaMessages: res.messages.join('\n') || null })
+        .where(eq(invoices.id, iid))
+        .returning();
+      if (ok) await tx.update(shipments).set({ status: 'facturada' }).where(and(eq(shipments.invoiceId, iid), inArray(shipments.status, ['sin_confirmar', 'pendiente', 'coordinada'])));
+      return u;
     });
-    const ok = res.result === 'A' || res.result === 'P';
-    const [u] = await this.db
-      .update(invoices)
-      .set({ status: ok ? 'autorizada' : 'rechazada', number: ok ? res.number : inv.number, cae: res.cae, caeDueDate: res.caeDue, arcaResult: res.result, arcaMessages: res.messages.join('\n') || null })
-      .where(eq(invoices.id, iid))
-      .returning();
-    if (ok) await this.db.update(shipments).set({ status: 'facturada' }).where(and(eq(shipments.invoiceId, iid), inArray(shipments.status, ['sin_confirmar', 'pendiente', 'coordinada'])));
-    return u;
   }
 
   /** Solo se anulan borradores o rechazadas; una autorizada se anula con nota de crédito (etapa siguiente). */
   @Post('invoices/:id/cancel')
   async cancel(@Param('id') id: string) {
     const iid = parse(idParam, id);
-    const [inv] = await this.db.select().from(invoices).where(eq(invoices.id, iid));
-    if (!inv) throw new NotFoundException('Factura inexistente');
-    if (inv.status === 'autorizada') throw new ConflictException('Una factura autorizada se anula con nota de crédito');
-    await this.db.update(shipments).set({ invoiceId: null }).where(eq(shipments.invoiceId, iid));
-    const [u] = await this.db.update(invoices).set({ status: 'anulada' }).where(eq(invoices.id, iid)).returning();
-    return u;
+    return this.db.transaction(async (tx) => {
+      const [inv] = await tx.select().from(invoices).where(eq(invoices.id, iid)).for('update');
+      if (!inv) throw new NotFoundException('Factura inexistente');
+      if (inv.status === 'autorizada') throw new ConflictException('Una factura autorizada se anula con nota de crédito');
+      await tx.update(shipments).set({ invoiceId: null }).where(eq(shipments.invoiceId, iid));
+      const [u] = await tx.update(invoices).set({ status: 'anulada' }).where(eq(invoices.id, iid)).returning();
+      return u;
+    });
   }
 }
 

@@ -1,6 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Inject, Module, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { and, asc, count, desc, eq, ilike, inArray, or, SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { ApiZodBody } from '../common/swagger';
 import { Auth } from '../common/auth.decorator';
 import type { AuthInfo } from '../common/auth.guard';
 import { crudController } from '../common/crud';
@@ -8,6 +9,7 @@ import { active, idParam, moneyStr, optDate, optEmail, optInt, optText, pageQuer
 import type { Db } from '../db/client';
 import { DB } from '../db/db.module';
 import { items, lots, orders, requisitions, stockMovements, suppliers, users, warehouses } from '../db/schema';
+import { queryEnum, queryInt } from '../common/query';
 
 export const WarehousesController = crudController({
   path: 'warehouses', table: warehouses, search: ['name'],
@@ -50,7 +52,8 @@ export class StockController {
   async listItems(@Query() q: Record<string, string>) {
     const { page, rows } = parse(pageQuery, q);
     const cond: SQL[] = [];
-    if (q.kind) cond.push(eq(items.kind, q.kind as 'material'));
+    const kind = queryEnum(q, 'kind', items.kind.enumValues);
+    if (kind) cond.push(eq(items.kind, kind));
     if (q.search) cond.push(or(ilike(items.name, `%${q.search}%`), ilike(items.code, `%${q.search}%`), ilike(items.category, `%${q.search}%`))!);
     if (q.active !== 'all') cond.push(eq(items.active, q.active !== 'false'));
     const where = cond.length ? and(...cond) : undefined;
@@ -65,7 +68,7 @@ export class StockController {
       .where(inArray(requisitions.status, ['confirmado', 'parcialmente_consumido']))
       .groupBy(requisitions.itemId)
       .as('r');
-    let base = this.db
+    const base = this.db
       .select({ item: items, stock: sql<string>`coalesce(${stock.qty}, 0)`, reserved: sql<string>`coalesce(${reserved.qty}, 0)`, supplier: { id: suppliers.id, name: suppliers.name } })
       .from(items)
       .leftJoin(stock, eq(stock.itemId, items.id))
@@ -113,12 +116,14 @@ export class StockController {
   }
 
   @Post('items')
+  @ApiZodBody(itemBody)
   async createItem(@Body() body: unknown) {
     const [r] = await this.db.insert(items).values(parse(itemBody, body)).returning();
     return r;
   }
 
   @Put('items/:id')
+  @ApiZodBody(itemBody)
   async updateItem(@Param('id') id: string, @Body() body: unknown) {
     const [r] = await this.db.update(items).set(parse(itemBody, body)).where(eq(items.id, parse(idParam, id))).returning();
     if (!r) throw new NotFoundException('Artículo inexistente');
@@ -176,7 +181,17 @@ export class StockController {
     });
   }
 
+  /**
+   * Bloquea la fila del artículo hasta el fin de la transacción. Serializa los controles
+   * de saldo para que dos egresos simultáneos no dejen el stock en negativo.
+   */
+  private async lockItem(tx: Pick<Db, 'select'>, itemId: number) {
+    const [it] = await tx.select({ id: items.id }).from(items).where(eq(items.id, itemId)).for('update');
+    if (!it) throw new BadRequestException('Artículo inexistente');
+  }
+
   private async ensureStock(tx: Pick<Db, 'select'>, itemId: number, warehouseId: number, needed: number) {
+    await this.lockItem(tx, itemId);
     const [{ qty: have }] = await tx
       .select({ qty: stockSum })
       .from(stockMovements)
@@ -189,9 +204,12 @@ export class StockController {
   async listRequisitions(@Query() q: Record<string, string>) {
     const { page, rows } = parse(pageQuery, q);
     const cond: SQL[] = [];
-    if (q.status) cond.push(eq(requisitions.status, q.status as 'pendiente'));
-    if (q.orderId) cond.push(eq(requisitions.orderId, Number(q.orderId)));
-    if (q.kind) cond.push(eq(items.kind, q.kind as 'material'));
+    const status = queryEnum(q, 'status', requisitions.status.enumValues);
+    const orderId = queryInt(q, 'orderId');
+    const kind = queryEnum(q, 'kind', items.kind.enumValues);
+    if (status) cond.push(eq(requisitions.status, status));
+    if (orderId) cond.push(eq(requisitions.orderId, orderId));
+    if (kind) cond.push(eq(items.kind, kind));
     const where = cond.length ? and(...cond) : undefined;
     const [list, [{ total }]] = await Promise.all([
       this.db
@@ -234,6 +252,7 @@ export class StockController {
       const set = async (patch: Partial<typeof requisitions.$inferInsert>) => (await tx.update(requisitions).set(patch).where(eq(requisitions.id, rid)).returning())[0];
       switch (action) {
         case 'confirmar': {
+          await this.lockItem(tx, r.itemId);
           const [{ qty: have }] = await tx.select({ qty: stockSum }).from(stockMovements).where(eq(stockMovements.itemId, r.itemId));
           const [{ qty: res }] = await tx
             .select({ qty: sql<string>`coalesce(sum(${requisitions.quantity} - ${requisitions.consumed}), 0)` })

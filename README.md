@@ -36,7 +36,9 @@ ya existe no lo toca.
 
 ## API
 
-Todas las rutas (salvo login y health) requieren `Authorization: Bearer <token>`. El rol `consulta` solo puede leer.
+Todas las rutas (salvo login, health y la página pública de cotización) requieren `Authorization: Bearer <token>`. El rol `consulta` solo puede leer. El rol y el estado del usuario se verifican en la base en cada pedido: desactivar a alguien o cambiarle el rol rige enseguida. Login y página pública tienen límite de intentos por minuto.
+
+La documentación interactiva (Swagger) queda en `http://localhost:3000/api/docs` (JSON en `/api/docs-json`).
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
@@ -97,6 +99,21 @@ Módulos agregados (todos los listados aceptan `page`, `rows` y filtros propios;
 - **Expedición:** entregas parciales por orden con packing (bultos) y etiquetas; "entregada" exige quién recibió y, si completa una orden terminada, la marca `entregado`.
 - **Facturación ARCA:** la factura se arma en borrador desde órdenes del mismo cliente; la letra sale de la condición de IVA de la empresa y del cliente (A, B o C). "Autorizar" pide el CAE a WSFEv1 (con ticket de WSAA cacheado ~12 h). Para homologación hace falta un certificado de pruebas asociado al CUIT y que el servidor llegue a `wsaahomo.afip.gov.ar` y `wswhomo.afip.gov.ar`.
 - **Sistema:** toda operación que modifica datos queda en auditoría y se avisa en tiempo real a las pantallas abiertas, que se recargan solas. Las notificaciones llegan a la campana del encabezado.
+
+## Calidad y tests del backend
+
+```bash
+cd backend
+npm run typecheck   # TypeScript (código y tests)
+npm run lint        # ESLint
+npm test            # unitarios: cotizador, facturación, validaciones
+npm run test:e2e    # compila y prueba la API real contra PostgreSQL
+```
+
+Los E2E usan una base descartable: `TEST_DATABASE_URL` (por defecto `postgres://gestion:gestion@localhost:5432/gestion_test`).
+**El test borra y recrea esa base**, por eso solo acepta nombres que terminan en `_test`; nunca apuntarlo a la base de trabajo.
+Para crearla con el Docker del proyecto: `docker compose exec db createdb -U gestion gestion_test`.
+El workflow `.github/workflows/backend.yml` corre todo esto en cada PR que toca `backend/`.
 
 ## GitHub Pages
 

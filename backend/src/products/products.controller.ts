@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Db } from '../db/client';
 import { DB } from '../db/db.module';
 import { products } from '../db/schema';
+import { ApiZodBody } from '../common/swagger';
 import { idParam, optText, pageQuery, parse } from '../common/validation';
 
 const productBody = z.object({
@@ -40,12 +41,14 @@ export class ProductsController {
   }
 
   @Post()
+  @ApiZodBody(productBody)
   async create(@Body() body: unknown) {
     const [p] = await this.db.insert(products).values(parse(productBody, body)).returning();
     return p;
   }
 
   @Put(':id')
+  @ApiZodBody(productBody)
   async update(@Param('id') id: string, @Body() body: unknown) {
     const [p] = await this.db.update(products).set(parse(productBody, body)).where(eq(products.id, parse(idParam, id))).returning();
     if (!p) throw new NotFoundException('Producto inexistente');

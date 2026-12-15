@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module';
 import { CalidadModule } from './calidad/calidad';
@@ -18,7 +19,10 @@ import { StockModule } from './stock/stock';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }), DbModule, AuthModule, EventsModule, SistemaModule,
+    ConfigModule.forRoot({ isGlobal: true }),
+    // Límite de intentos: solo se aplica donde se usa ThrottlerGuard (login y página pública de cotización).
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 60 }]),
+    DbModule, AuthModule, EventsModule, SistemaModule,
     ComercialModule, RecursosModule, StockModule, ProduccionModule, CalidadModule, ExpedicionModule, CotizadorModule,
   ],
   controllers: [HealthController],

@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { ApiZodBody } from '../common/swagger';
 import { Auth } from '../common/auth.decorator';
 import type { AuthInfo } from '../common/auth.guard';
 import { idParam, optText, pageQuery, parse } from '../common/validation';
@@ -59,6 +60,7 @@ export class OpportunitiesController {
   }
 
   @Post()
+  @ApiZodBody(oppBody.extend({ quotes: z.array(quoteBody) }))
   create(@Body() body: unknown, @Auth() auth: AuthInfo) {
     const data = parse(oppBody.extend({ quotes: z.array(quoteBody).max(20).default([]) }), body);
     const { quotes, ...opp } = data;
@@ -66,16 +68,19 @@ export class OpportunitiesController {
   }
 
   @Put(':id')
+  @ApiZodBody(oppBody)
   update(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.update(parse(idParam, id), parse(oppBody, body));
   }
 
   @Post(':id/quotes')
+  @ApiZodBody(quoteBody)
   addQuote(@Param('id') id: string, @Body() body: unknown, @Auth() auth: AuthInfo) {
     return this.svc.addQuote(parse(idParam, id), parse(quoteBody, body), auth.sub);
   }
 
   @Put(':id/quotes/:quoteId')
+  @ApiZodBody(quoteBody)
   updateQuote(@Param('id') id: string, @Param('quoteId') quoteId: string, @Body() body: unknown) {
     return this.svc.updateQuote(parse(idParam, id), parse(idParam, quoteId), parse(quoteBody, body));
   }
