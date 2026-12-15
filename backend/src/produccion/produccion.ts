@@ -2,9 +2,11 @@ import { BadRequestException, Body, ConflictException, Controller, Get, Inject, 
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, or, SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { ApiZodBody } from '../common/swagger';
 import { Auth } from '../common/auth.decorator';
 import type { AuthInfo } from '../common/auth.guard';
 import { crudController } from '../common/crud';
+import { queryDate, queryEnum, queryInt, queryUuid } from '../common/query';
 import { Notifier } from '../common/notify';
 import { active, idParam, moneyStr, optDate, optInt, optText, optUuid, pageQuery, parse, reqText } from '../common/validation';
 import type { Db } from '../db/client';
@@ -85,10 +87,14 @@ export class ProduccionController {
   async listTickets(@Query() q: Record<string, string>) {
     const { page, rows } = parse(pageQuery.extend({ rows: z.coerce.number().int().min(1).max(500).default(100) }), q);
     const cond: SQL[] = [];
-    if (q.orderId) cond.push(eq(tickets.orderId, Number(q.orderId)));
-    if (q.sectorId) cond.push(eq(tickets.sectorId, Number(q.sectorId)));
-    if (q.machineId) cond.push(eq(tickets.machineId, Number(q.machineId)));
-    if (q.status) cond.push(eq(tickets.status, q.status as 'pendiente'));
+    const orderId = queryInt(q, 'orderId');
+    const sectorId = queryInt(q, 'sectorId');
+    const machineId = queryInt(q, 'machineId');
+    const status = queryEnum(q, 'status', tickets.status.enumValues);
+    if (orderId) cond.push(eq(tickets.orderId, orderId));
+    if (sectorId) cond.push(eq(tickets.sectorId, sectorId));
+    if (machineId) cond.push(eq(tickets.machineId, machineId));
+    if (status) cond.push(eq(tickets.status, status));
     if (q.open === 'true') cond.push(inArray(tickets.status, [...OPEN_TICKET]));
     if (q.outsourced) cond.push(eq(tickets.outsourced, q.outsourced === 'true'));
     const where = cond.length ? and(...cond) : undefined;
@@ -100,6 +106,7 @@ export class ProduccionController {
   }
 
   @Post('tickets')
+  @ApiZodBody(ticketBody)
   async createTicket(@Body() body: unknown) {
     const d = parse(ticketBody, body);
     const [o] = await this.db.select().from(orders).where(eq(orders.id, d.orderId));
@@ -111,6 +118,7 @@ export class ProduccionController {
   }
 
   @Put('tickets/:id')
+  @ApiZodBody(ticketBody)
   async updateTicket(@Param('id') id: string, @Body() body: unknown) {
     const d = parse(ticketBody.omit({ orderId: true }).extend({ priority: z.coerce.number().int().default(0) }), body);
     const [prev] = await this.db.select().from(tickets).where(eq(tickets.id, parse(idParam, id)));
@@ -260,9 +268,11 @@ export class ProduccionController {
     const cond: SQL[] = [];
     // "mine" = solo las propias; sin eso, las de todos (supervisión)
     if (q.mine === 'true' || a.role === 'consulta') cond.push(eq(workSessions.userId, a.sub));
-    else if (q.userId) cond.push(eq(workSessions.userId, q.userId));
-    if (q.from) cond.push(gte(workSessions.startedAt, new Date(q.from)));
-    if (q.to) cond.push(lt(workSessions.startedAt, new Date(new Date(q.to).getTime() + 86_400_000)));
+    else if (queryUuid(q, 'userId')) cond.push(eq(workSessions.userId, q.userId));
+    const from = queryDate(q, 'from');
+    const to = queryDate(q, 'to');
+    if (from) cond.push(gte(workSessions.startedAt, new Date(from)));
+    if (to) cond.push(lt(workSessions.startedAt, new Date(new Date(to).getTime() + 86_400_000)));
     if (q.open === 'true') cond.push(isNull(workSessions.endedAt));
     const where = cond.length ? and(...cond) : undefined;
     const minutes = sql<number>`round(extract(epoch from (coalesce(${workSessions.endedAt}, now()) - ${workSessions.startedAt})) / 60)`.mapWith(Number);
@@ -314,10 +324,11 @@ export class ProduccionController {
   // ----- Planificación por sector -----
   @Get('planning')
   async planning(@Query() q: Record<string, string>) {
+    const sectorId = queryInt(q, 'sectorId');
     const [allSectors, ts, ms, busy] = await Promise.all([
       this.db.select().from(sectors).where(eq(sectors.active, true)).orderBy(asc(sectors.sequence), asc(sectors.name)),
       this.ticketQuery()
-        .where(and(inArray(tickets.status, [...OPEN_TICKET]), q.sectorId ? eq(tickets.sectorId, Number(q.sectorId)) : undefined))
+        .where(and(inArray(tickets.status, [...OPEN_TICKET]), sectorId ? eq(tickets.sectorId, sectorId) : undefined))
         .orderBy(desc(orders.priority), desc(tickets.priority), asc(tickets.plannedDate), asc(tickets.orderId), asc(tickets.sequence)),
       this.db.select({ id: machines.id, name: machines.name, sectorId: machines.sectorId }).from(machines).where(eq(machines.active, true)).orderBy(asc(machines.name)),
       // Minutos estimados por máquina y día, para detectar sobrecarga

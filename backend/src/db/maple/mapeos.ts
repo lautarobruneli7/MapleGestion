@@ -109,7 +109,7 @@ export function presupuesto(
   return {
     id: p.Id,
     mapleRef: refMaple('presupuesto', p.Id),
-    clientId: p.Cliente!.Id,
+    clientId: p.Cliente.Id,
     contactId: ids.contactId,
     productId: p.Producto.Id,
     responsibleId: ids.responsibleId,

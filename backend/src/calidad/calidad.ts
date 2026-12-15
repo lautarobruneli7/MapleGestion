@@ -1,13 +1,15 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Inject, Module, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
 import { and, count, desc, eq, ilike, or, SQL } from 'drizzle-orm';
 import { z } from 'zod';
+import { ApiZodBody } from '../common/swagger';
 import { Auth } from '../common/auth.decorator';
 import type { AuthInfo } from '../common/auth.guard';
 import { Notifier } from '../common/notify';
-import { idParam, moneyStr, optInt, optText, optUuid, pageQuery, parse, reqText } from '../common/validation';
+import { idParam, optInt, optText, optUuid, pageQuery, parse, reqText } from '../common/validation';
 import type { Db } from '../db/client';
 import { DB } from '../db/db.module';
 import { clients, incidents, suppliers, supplierClaims, users } from '../db/schema';
+import { queryEnum, queryInt } from '../common/query';
 
 /** Flujo de incidentes (tipo 8D simplificado). */
 const INCIDENT_FLOW: Record<string, string[]> = {
@@ -60,7 +62,8 @@ export class CalidadController {
   async listIncidents(@Query() q: Record<string, string>) {
     const { page, rows } = parse(pageQuery, q);
     const cond: SQL[] = [];
-    if (q.status) cond.push(eq(incidents.status, q.status as 'pendiente'));
+    const status = queryEnum(q, 'status', incidents.status.enumValues);
+    if (status) cond.push(eq(incidents.status, status));
     if (q.origin) cond.push(eq(incidents.origin, q.origin));
     if (q.search) cond.push(or(ilike(incidents.title, `%${q.search}%`), ilike(incidents.description, `%${q.search}%`))!);
     const where = cond.length ? and(...cond) : undefined;
@@ -94,6 +97,7 @@ export class CalidadController {
   }
 
   @Post('incidents')
+  @ApiZodBody(incidentBody)
   async createIncident(@Body() body: unknown, @Auth() a: AuthInfo) {
     const [i] = await this.db.insert(incidents).values({ ...parse(incidentBody, body), createdById: a.sub }).returning();
     await this.notifier.notify(i.responsibleId, `Incidente asignado: ${i.title}`, undefined, `/calidad/incidentes/${i.id}`);
@@ -101,6 +105,7 @@ export class CalidadController {
   }
 
   @Put('incidents/:id')
+  @ApiZodBody(incidentBody)
   async updateIncident(@Param('id') id: string, @Body() body: unknown) {
     const d = parse(incidentBody, body);
     const [prev] = await this.db.select().from(incidents).where(eq(incidents.id, parse(idParam, id)));
@@ -129,8 +134,10 @@ export class CalidadController {
   async listClaims(@Query() q: Record<string, string>) {
     const { page, rows } = parse(pageQuery, q);
     const cond: SQL[] = [];
-    if (q.status) cond.push(eq(supplierClaims.status, q.status as 'pendiente'));
-    if (q.supplierId) cond.push(eq(supplierClaims.supplierId, Number(q.supplierId)));
+    const status = queryEnum(q, 'status', supplierClaims.status.enumValues);
+    if (status) cond.push(eq(supplierClaims.status, status));
+    const supplierId = queryInt(q, 'supplierId');
+    if (supplierId) cond.push(eq(supplierClaims.supplierId, supplierId));
     const where = cond.length ? and(...cond) : undefined;
     const [list, [{ total }]] = await Promise.all([
       this.db
@@ -147,12 +154,14 @@ export class CalidadController {
   }
 
   @Post('supplier-claims')
+  @ApiZodBody(claimBody)
   async createClaim(@Body() body: unknown, @Auth() a: AuthInfo) {
     const [c] = await this.db.insert(supplierClaims).values({ ...parse(claimBody, body), createdById: a.sub }).returning();
     return c;
   }
 
   @Put('supplier-claims/:id')
+  @ApiZodBody(claimBody)
   async updateClaim(@Param('id') id: string, @Body() body: unknown) {
     const [c] = await this.db.update(supplierClaims).set(parse(claimBody, body)).where(eq(supplierClaims.id, parse(idParam, id))).returning();
     if (!c) throw new NotFoundException('Reclamo inexistente');

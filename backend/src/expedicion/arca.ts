@@ -145,7 +145,7 @@ export class ArcaClient {
   }
 
   private async soap(url: string, action: string, xml: string) {
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: action }, body: xml });
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: action }, body: xml, signal: AbortSignal.timeout(30_000) });
     const text = await res.text();
     if (!res.ok && !text.includes('Fault')) throw new ServiceUnavailableException(`ARCA respondió ${res.status}`);
     return text;
@@ -170,11 +170,16 @@ export class ArcaClient {
     return { ...value, cuit: cfg.cuit };
   }
 
+  /** Valida la configuración y deja el ticket de acceso en caché antes de una operación. */
+  async prepare() {
+    await this.ticket();
+  }
+
   async lastAuthorized(pointOfSale: number, voucherType: number) {
     const t = await this.ticket();
     const xml = `<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ar="${FE_NS}"><soapenv:Body><ar:FECompUltimoAutorizado><ar:Auth><ar:Token>${esc(t.token)}</ar:Token><ar:Sign>${esc(t.sign)}</ar:Sign><ar:Cuit>${t.cuit}</ar:Cuit></ar:Auth><ar:PtoVta>${pointOfSale}</ar:PtoVta><ar:CbteTipo>${voucherType}</ar:CbteTipo></ar:FECompUltimoAutorizado></soapenv:Body></soapenv:Envelope>`;
     const r = parser.parse(await this.soap(URLS[this.env].wsfe, `${FE_NS}FECompUltimoAutorizado`, xml))?.Envelope?.Body?.FECompUltimoAutorizadoResponse?.FECompUltimoAutorizadoResult;
-    const err = asArray(r?.Errors?.Err)[0] as any;
+    const err = asArray(r?.Errors?.Err)[0];
     if (err) throw new ServiceUnavailableException(`WSFE ${err.Code}: ${err.Msg}`);
     return Number(r?.CbteNro ?? 0);
   }

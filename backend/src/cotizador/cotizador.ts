@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Inject, Module, Post } from '@nestjs/common';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
+import { ApiZodBody } from '../common/swagger';
 import { parse } from '../common/validation';
 import type { Db } from '../db/client';
 import { DB } from '../db/db.module';
@@ -43,6 +44,7 @@ export class CotizadorController {
 
   /** Calcula costos y precio por cantidad. No guarda nada: el resultado se usa para cargar la cotización. */
   @Post('calculate')
+  @ApiZodBody(body)
   async calculate(@Body() raw: unknown) {
     const d = parse(body, raw);
     const sets = { ...DEFAULT_SETTINGS, ...Object.fromEntries((await this.db.select().from(settings)).map((s) => [s.key, s.value])) } as Record<string, number>;
