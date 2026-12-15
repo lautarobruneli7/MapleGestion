@@ -261,7 +261,8 @@ async function importarCotizaciones(db: Conn) {
   const filasDetalle = detalle
     .filter((d) => existentes.has(d.Oportunidad))
     .flatMap((d) => d.Presupuestos.map((c) => m.cotizacionDetalle(d.Oportunidad, c, usuarioId(c.Creador) ?? usuarioSistema)));
-  const idsDetalle = await upsertPorMapleRef(db, s.quotes, filasDetalle);
+  const detalleSinCantidad = filasDetalle.filter((q) => q === null).length;
+  const idsDetalle = await upsertPorMapleRef(db, s.quotes, filasDetalle.filter((q): q is NonNullable<typeof q> => q !== null));
 
   // 2) Resumen para los presupuestos que todavía no tienen ninguna cotización (los de una sola cantidad, sin orden).
   // Si un presupuesto ya tiene cotizaciones reales (de su orden, del detalle o cargadas acá), se descarta la del resumen
@@ -283,8 +284,8 @@ async function importarCotizaciones(db: Conn) {
   return {
     maple: null,
     importados: idsDetalle.size + idsResumen.size,
-    omitidos: sinDatos,
-    nota: `${idsDetalle.size} del detalle, ${idsResumen.size} del resumen; omitidos = presupuestos con varias cantidades sin detalle o sin cantidad`,
+    omitidos: sinDatos + detalleSinCantidad,
+    nota: `${idsDetalle.size} del detalle, ${idsResumen.size} del resumen; omitidos = ${detalleSinCantidad} cotizaciones del detalle sin cantidad + presupuestos con varias cantidades sin detalle o sin cantidad`,
   };
 }
 

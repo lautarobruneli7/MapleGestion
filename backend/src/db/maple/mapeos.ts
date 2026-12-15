@@ -178,7 +178,9 @@ const precio = (p: MaplePrecio | null) => ({
 });
 
 /** Cotización exacta tomada del detalle del presupuesto. */
+/** Devuelve null si la cotización no tiene cantidad (en Maple hay borradores sin cantidad cargada). */
 export function cotizacionDetalle(opportunityId: number, c: MapleCotizacion, createdById: string) {
+  if (c.Cantidad === null || c.Cantidad === undefined) return null;
   const status = c.Vencido && c.Estado !== 4 ? 'vencido' : ESTADO_COTIZACION[c.Estado as keyof typeof ESTADO_COTIZACION];
   if (!status) throw new Error(`Cotización ${c.Id}: estado desconocido ${c.Estado}`);
   return {
