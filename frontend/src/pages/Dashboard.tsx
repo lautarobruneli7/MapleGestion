@@ -2,6 +2,7 @@ import { AlertTriangle, ArrowRight, Calculator, CalendarClock, CheckCircle2, Cli
 import { CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../auth';
+import { KpiArt, KpiArtKind } from '../components/KpiArt';
 import { Badge, ErrorMsg } from '../components/ui';
 import { dateOnly, dateTime, money, OPP_STATUS, ORDER_STATUS } from '../format';
 import { Paged, qs, useResource } from '../hooks';
@@ -29,15 +30,16 @@ function CountUp({ value, format = (n) => Math.round(n).toLocaleString('es-AR') 
   return <>{format(shown)}</>;
 }
 
-function Kpi({ icon: Icon, label, value, hint, tone, format, to }: {
-  icon: LucideIcon; label: string; value: number | null; hint: string; tone: string; format?: (n: number) => string; to: string;
+function Kpi({ icon: Icon, art, label, value, hint, tone, format, to }: {
+  icon: LucideIcon; art: KpiArtKind; label: string; value: number | null; hint: string; tone: string; format?: (n: number) => string; to: string;
 }) {
   return (
     <Link to={to} className="kpi" style={{ '--tone': tone } as CSSProperties}>
-      <span className="kpi-icon" aria-hidden><Icon size={20} /></span>
-      <span className="kpi-label">{label}</span>
+      <KpiArt kind={art} />
+      <span className="kpi-label"><Icon size={14} aria-hidden />{label}</span>
       <strong className="kpi-value">{value === null ? <span className="skeleton" style={{ width: '4ch' }} /> : <CountUp value={value} format={format} />}</strong>
       <small>{hint}</small>
+      <span className="kpi-go" aria-hidden>Ver detalle <ArrowRight size={14} /></span>
     </Link>
   );
 }
@@ -89,13 +91,13 @@ export function Dashboard() {
       <ErrorMsg error={stats.error || orders.error || recent.error} />
 
       <section className="kpi-grid" aria-label="Indicadores">
-        <Kpi icon={FileText} label="Presupuestos" value={totalOpps} hint="creados en 30 días" tone="#3b63d6" to="/presupuestos" />
-        <Kpi icon={CheckCircle2} label="Tasa de aprobación" value={approvalRate} hint={`${s?.aprobada ?? 0} aprobados de ${decided} resueltos`} tone="#16a34a"
+        <Kpi icon={FileText} art="docs" label="Presupuestos" value={totalOpps} hint="creados en 30 días" tone="#3b63d6" to="/presupuestos" />
+        <Kpi icon={CheckCircle2} art="check" label="Tasa de aprobación" value={approvalRate} hint={`${s?.aprobada ?? 0} aprobados de ${decided} resueltos`} tone="#16a34a"
           format={(n) => `${n.toFixed(0)}%`} to="/comercial/estadisticas" />
-        <Kpi icon={ClipboardList} label="Órdenes abiertas" value={orders.data ? orders.data.total : null} hint="sin entregar ni anular" tone="#7c3aed" to="/ordenes" />
-        <Kpi icon={Wallet} label="Cartera abierta" value={portfolio} hint="suma de órdenes abiertas en ARS" tone="#0891b2"
+        <Kpi icon={ClipboardList} art="orders" label="Órdenes abiertas" value={orders.data ? orders.data.total : null} hint="sin entregar ni anular" tone="#7c3aed" to="/ordenes" />
+        <Kpi icon={Wallet} art="wallet" label="Cartera abierta" value={portfolio} hint="suma de órdenes abiertas en ARS" tone="#0891b2"
           format={(n) => money(Math.round(n)).replace(/,00$/, '')} to="/ordenes" />
-        <Kpi icon={AlertTriangle} label="Entregas vencidas" value={orders.data ? overdue.length : null} hint="con fecha de entrega pasada" tone={overdue.length ? '#dc2626' : '#64748b'} to="/ordenes" />
+        <Kpi icon={AlertTriangle} art="truck" label="Entregas vencidas" value={orders.data ? overdue.length : null} hint="con fecha de entrega pasada" tone={overdue.length ? '#dc2626' : '#64748b'} to="/ordenes" />
       </section>
 
       <div className="dash-grid">
