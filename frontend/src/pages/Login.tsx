@@ -1,13 +1,13 @@
-import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { ArrowRight, Calculator, Eye, EyeOff, Factory, FileText, Loader2 } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth';
 
 /** Mensajes del panel ilustrado; rotan solos y se pueden elegir con los puntos. */
 const SLIDES = [
-  { title: 'Bienvenido de nuevo.', text: 'Presupuestos, producción, stock y facturación en un solo lugar.' },
-  { title: 'Cotizá por costos.', text: 'Imposición, demasías y procesos calculados al instante.' },
-  { title: 'Seguí cada trabajo.', text: 'Planificación y sesiones por máquina, en tiempo real.' },
+  { title: 'Bienvenido de nuevo.', text: 'Presupuestos, producción, stock y facturación en un solo lugar.', icon: FileText, tone: '' },
+  { title: 'Cotizá por costos.', text: 'Imposición, demasías y procesos calculados al instante.', icon: Calculator, tone: 'tone-pink' },
+  { title: 'Seguí cada trabajo.', text: 'Planificación y sesiones por máquina, en tiempo real.', icon: Factory, tone: 'tone-sky' },
 ];
 const SLIDE_MS = 6000;
 
@@ -49,16 +49,9 @@ export function Login() {
     <main className="login">
       <div className="login-card">
         <section className="login-art">
-          <svg className="waves" viewBox="0 0 400 500" preserveAspectRatio="none" aria-hidden>
-            <path d="M0 210 C 90 170, 170 250, 260 230 S 380 170, 400 190 L400 500 L0 500 Z" fill="rgb(255 255 255 / .07)" />
-            <path d="M0 300 C 80 250, 150 330, 230 360 S 360 330, 400 300 L400 500 L0 500 Z" fill="url(#w2)" />
-            <path d="M0 230 C 60 225, 120 300, 170 380 S 260 480, 400 450 L400 500 L0 500 Z" fill="url(#w3)" />
-            <defs>
-              <linearGradient id="w2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#7c3aed" stopOpacity=".55" /><stop offset="1" stopColor="#312e81" stopOpacity=".9" /></linearGradient>
-              <linearGradient id="w3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#0e7490" stopOpacity=".95" /><stop offset="1" stopColor="#1e3a8a" stopOpacity=".95" /></linearGradient>
-            </defs>
-          </svg>
-          <div className="slide" key={slide} aria-live="polite">
+          <span className="pill"><span className="mark" aria-hidden>G</span>Gestión</span>
+          <div className={`slide ${SLIDES[slide].tone}`} key={slide} aria-live="polite">
+            <span className="tile-icon" aria-hidden>{(() => { const Icon = SLIDES[slide].icon; return <Icon size={30} />; })()}</span>
             <h2>{SLIDES[slide].title}</h2>
             <p>{SLIDES[slide].text}</p>
           </div>
@@ -70,7 +63,6 @@ export function Login() {
         </section>
         <section className="login-form">
           <form onSubmit={submit} noValidate>
-            <div className="mark" aria-hidden>G</div>
             <h1>Ingresá a tu cuenta</h1>
             <label htmlFor="email">E-mail</label>
             <input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />

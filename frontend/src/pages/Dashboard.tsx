@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Calculator, CalendarClock, CheckCircle2, ClipboardList, FilePlus2, FileText, LucideIcon, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Calculator, CalendarClock, CalendarDays, CheckCircle2, ClipboardList, FilePlus2, FileText, LucideIcon, Users, Wallet } from 'lucide-react';
 import { CSSProperties, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useAuth } from '../auth';
@@ -77,24 +77,30 @@ export function Dashboard() {
     <div className="dashboard">
       <section className="hero">
         <div>
-          <p className="eyebrow">{new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</p>
-          <h1>{greeting()}, {user?.name?.split(' ')[0]}</h1>
+          <span className="pill"><CalendarDays size={15} aria-hidden />{new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())}</span>
+          <h1>{greeting()}, <span className="accent-text">{user?.name?.split(' ')[0]}</span>.</h1>
           <p className="hint">Así viene el negocio en los últimos 30 días.</p>
         </div>
         <div className="quick">
-          <button onClick={() => navigate('/presupuestos/nuevo')}><FilePlus2 size={18} aria-hidden />Nuevo presupuesto</button>
-          <button className="secondary" onClick={() => navigate('/comercial/cotizador')}><Calculator size={18} aria-hidden />Cotizador</button>
-          <button className="secondary" onClick={() => navigate('/clientes/nuevo')}><Users size={18} aria-hidden />Nuevo cliente</button>
+          <button className="tile" onClick={() => navigate('/presupuestos/nuevo')}>
+            <span className="tile-icon" aria-hidden><FilePlus2 size={24} /></span><strong>Nuevo presupuesto</strong><small>Cargá un pedido con sus cantidades.</small>
+          </button>
+          <button className="tile tone-pink" onClick={() => navigate('/comercial/cotizador')}>
+            <span className="tile-icon" aria-hidden><Calculator size={24} /></span><strong>Cotizador</strong><small>Calculá el precio por costos.</small>
+          </button>
+          <button className="tile tone-sky" onClick={() => navigate('/clientes/nuevo')}>
+            <span className="tile-icon" aria-hidden><Users size={24} /></span><strong>Nuevo cliente</strong><small>Dalo de alta con sus datos fiscales.</small>
+          </button>
         </div>
       </section>
 
       <ErrorMsg error={stats.error || orders.error || recent.error} />
 
       <section className="kpi-grid" aria-label="Indicadores">
-        <Kpi icon={FileText} art="docs" label="Presupuestos" value={totalOpps} hint="creados en 30 días" tone="#3b63d6" to="/presupuestos" />
+        <Kpi icon={FileText} art="docs" label="Presupuestos" value={totalOpps} hint="creados en 30 días" tone="#3b82f6" to="/presupuestos" />
         <Kpi icon={CheckCircle2} art="check" label="Tasa de aprobación" value={approvalRate} hint={`${s?.aprobada ?? 0} aprobados de ${decided} resueltos`} tone="#16a34a"
           format={(n) => `${n.toFixed(0)}%`} to="/comercial/estadisticas" />
-        <Kpi icon={ClipboardList} art="orders" label="Órdenes abiertas" value={orders.data ? orders.data.total : null} hint="sin entregar ni anular" tone="#7c3aed" to="/ordenes" />
+        <Kpi icon={ClipboardList} art="orders" label="Órdenes abiertas" value={orders.data ? orders.data.total : null} hint="sin entregar ni anular" tone="#f97316" to="/ordenes" />
         <Kpi icon={Wallet} art="wallet" label="Cartera abierta" value={portfolio} hint="suma de órdenes abiertas en ARS" tone="#0891b2"
           format={(n) => money(Math.round(n)).replace(/,00$/, '')} to="/ordenes" />
         <Kpi icon={AlertTriangle} art="truck" label="Entregas vencidas" value={orders.data ? overdue.length : null} hint="con fecha de entrega pasada" tone={overdue.length ? '#dc2626' : '#64748b'} to="/ordenes" />
