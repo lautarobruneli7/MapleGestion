@@ -1,5 +1,5 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Inject, Module, NotFoundException, Param, Post, Put, Query } from '@nestjs/common';
-import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, or, SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, notInArray, or, SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { ApiZodBody } from '../common/swagger';
@@ -46,6 +46,11 @@ const ticketBody = z.object({
 });
 
 const OPEN_TICKET = ['en_cola', 'pendiente', 'activo', 'pausado'] as const;
+/**
+ * Órdenes cerradas: sus tickets ya no se trabajan ni se planifican aunque sigan "en cola".
+ * Maple no anula los tickets al anular la orden, así que los datos importados traen miles así.
+ */
+const CLOSED_ORDER = ['anulado', 'entregado'] as const;
 
 @Controller()
 export class ProduccionController {
@@ -311,7 +316,7 @@ export class ProduccionController {
     const ticketCond = or(eq(tickets.assignedUserId, a.sub), sectorIds.length ? and(inArray(tickets.sectorId, sectorIds), isNull(tickets.assignedUserId)) : undefined);
     const [ts, tasks] = await Promise.all([
       this.ticketQuery()
-        .where(and(inArray(tickets.status, [...OPEN_TICKET]), eq(tickets.outsourced, false), ticketCond))
+        .where(and(inArray(tickets.status, [...OPEN_TICKET]), notInArray(orders.status, [...CLOSED_ORDER]), eq(tickets.outsourced, false), ticketCond))
         .orderBy(desc(orders.priority), desc(tickets.priority), asc(tickets.plannedDate), asc(tickets.orderId), asc(tickets.sequence))
         .limit(100),
       active.length
@@ -328,14 +333,18 @@ export class ProduccionController {
     const [allSectors, ts, ms, busy] = await Promise.all([
       this.db.select().from(sectors).where(eq(sectors.active, true)).orderBy(asc(sectors.sequence), asc(sectors.name)),
       this.ticketQuery()
-        .where(and(inArray(tickets.status, [...OPEN_TICKET]), sectorId ? eq(tickets.sectorId, sectorId) : undefined))
+        .where(and(inArray(tickets.status, [...OPEN_TICKET]), notInArray(orders.status, [...CLOSED_ORDER]), sectorId ? eq(tickets.sectorId, sectorId) : undefined))
         .orderBy(desc(orders.priority), desc(tickets.priority), asc(tickets.plannedDate), asc(tickets.orderId), asc(tickets.sequence)),
       this.db.select({ id: machines.id, name: machines.name, sectorId: machines.sectorId }).from(machines).where(eq(machines.active, true)).orderBy(asc(machines.name)),
       // Minutos estimados por máquina y día, para detectar sobrecarga
       this.db
         .select({ machineId: tickets.machineId, day: tickets.plannedDate, minutes: sql<number>`coalesce(sum(${tickets.estimatedMinutes}), 0)`.mapWith(Number) })
         .from(tickets)
-        .where(and(inArray(tickets.status, [...OPEN_TICKET]), sql`${tickets.machineId} is not null`, sql`${tickets.plannedDate} is not null`))
+        .innerJoin(orders, eq(orders.id, tickets.orderId))
+        .where(and(
+          inArray(tickets.status, [...OPEN_TICKET]), notInArray(orders.status, [...CLOSED_ORDER]),
+          sql`${tickets.machineId} is not null`, sql`${tickets.plannedDate} is not null`,
+        ))
         .groupBy(tickets.machineId, tickets.plannedDate),
     ]);
     return { sectors: allSectors, machines: ms, tickets: this.flat(ts), load: busy };

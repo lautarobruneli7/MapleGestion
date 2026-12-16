@@ -61,9 +61,13 @@ export function Planning() {
 
   if (!d) return <ErrorMsg error={plan.error} />;
   const machines = d.machines.filter((m) => !sectorId || m.sectorId === Number(sectorId));
+  // Agrupa en una sola pasada (mantiene el orden que manda el servidor).
+  const byMachine = new Map<number | null, Ticket[]>(machines.map((m) => [m.id, []]));
+  byMachine.set(null, []);
+  for (const t of d.tickets) (byMachine.get(t.machineId ?? null) ?? byMachine.get(null)!).push(t);
   const groups: { key: string; title: string; machineId: number | null; tickets: Ticket[] }[] = [
-    ...machines.map((m) => ({ key: `m${m.id}`, title: m.name, machineId: m.id, tickets: d.tickets.filter((t) => t.machineId === m.id) })),
-    { key: 'none', title: 'Sin máquina asignada', machineId: null, tickets: d.tickets.filter((t) => !t.machineId || !machines.some((m) => m.id === t.machineId)) },
+    ...machines.map((m) => ({ key: `m${m.id}`, title: m.name, machineId: m.id, tickets: byMachine.get(m.id)! })),
+    { key: 'none', title: 'Sin máquina asignada', machineId: null, tickets: byMachine.get(null)! },
   ].filter((g) => g.tickets.length || g.machineId);
 
   return (
