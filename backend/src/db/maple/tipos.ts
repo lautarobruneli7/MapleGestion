@@ -38,7 +38,7 @@ export interface MaplePresupuesto {
 
 /** Cotización individual (detalle de un presupuesto). */
 export interface MapleCotizacion {
-  Id: number; CreadoUtc: string; Cantidad: number; Estado: number; Vencido: boolean; IdPedido: number | null;
+  Id: number; CreadoUtc: string; Cantidad: number | null; Estado: number; Vencido: boolean; IdPedido: number | null;
   Creador: Ref | null; Precio: MaplePrecio | null;
 }
 

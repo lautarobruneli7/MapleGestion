@@ -80,9 +80,10 @@ describe('mapeos de Maple', () => {
 
   it('respeta el estado de cada cotización del detalle y marca las vencidas', () => {
     const base = { Id: 9, CreadoUtc: '2026-07-01T00:00:00', Cantidad: 100, Estado: 3, Vencido: false, IdPedido: null, Creador: null, Precio: null };
-    assert.equal(m.cotizacionDetalle(1, base, 'u').status, 'enviado');
-    assert.equal(m.cotizacionDetalle(1, { ...base, Vencido: true }, 'u').status, 'vencido');
-    assert.equal(m.cotizacionDetalle(1, { ...base, Estado: 4, Vencido: true }, 'u').status, 'aprobado');
+    assert.equal(m.cotizacionDetalle(1, base, 'u')?.status, 'enviado');
+    assert.equal(m.cotizacionDetalle(1, { ...base, Vencido: true }, 'u')?.status, 'vencido');
+    assert.equal(m.cotizacionDetalle(1, { ...base, Estado: 4, Vencido: true }, 'u')?.status, 'aprobado');
+    assert.equal(m.cotizacionDetalle(1, { ...base, Cantidad: null }, 'u'), null);
   });
 
   it('convierte recursos y stock con las unidades de Maple', () => {
