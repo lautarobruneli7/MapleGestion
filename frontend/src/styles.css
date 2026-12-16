@@ -407,16 +407,17 @@ table.breakdown { box-shadow: none; background: var(--surface-2); }
   background: radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--tone) 55%, #0b0f19) 0%, transparent 60%), linear-gradient(165deg, #111827, #0b0f19 70%);
   box-shadow: 0 14px 34px -14px rgb(15 23 42 / .45); transition: transform .35s var(--ease), box-shadow .35s var(--ease), border-color .35s;
 }
-.kpi::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(11 15 25 / .85) 0%, rgb(11 15 25 / .35) 42%, transparent 65%); }
-.kpi-art { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; transition: transform .6s var(--ease), filter .6s; }
-.kpi-art .art-move { transition: transform .6s var(--ease); transform-origin: 60% 80%; }
+.kpi::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(11 15 25 / .88) 0%, rgb(11 15 25 / .45) 45%, rgb(11 15 25 / .15) 70%, rgb(11 15 25 / .5) 100%); }
+.kpi-art { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; filter: saturate(.9) brightness(.85); transition: transform .7s var(--ease), filter .7s; }
+.kpi::before { content: ''; position: absolute; inset: 0; z-index: -1; mix-blend-mode: color; opacity: .55; transition: opacity .5s;
+  background: linear-gradient(200deg, #f472b6 0%, var(--tone) 55%, #0b0f19 100%); }
+.kpi:hover::before, .kpi:focus-visible::before { opacity: .35; }
 .kpi:hover, .kpi:focus-visible { transform: translateY(-5px); border-color: color-mix(in srgb, var(--tone) 60%, transparent); box-shadow: 0 22px 44px -14px color-mix(in srgb, var(--tone) 65%, transparent); }
 .kpi:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.kpi:hover .kpi-art, .kpi:focus-visible .kpi-art { transform: scale(1.07); filter: saturate(1.3) brightness(1.1); }
-.kpi:hover .art-move, .kpi:focus-visible .art-move { transform: translate(-6px, -8px) rotate(-2deg); }
+.kpi:hover .kpi-art, .kpi:focus-visible .kpi-art { transform: scale(1.08); filter: saturate(1.15) brightness(1); }
 .kpi-label { display: inline-flex; align-items: center; gap: .4rem; font-size: .68rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgb(255 255 255 / .62); }
 .kpi-value { font-size: 1.9rem; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; text-shadow: 0 2px 12px rgb(0 0 0 / .35); }
-.kpi small { font-size: .8rem; color: rgb(255 255 255 / .72); max-width: 22ch; }
+.kpi small { font-size: .8rem; color: rgb(255 255 255 / .8); max-width: 22ch; text-shadow: 0 1px 8px rgb(0 0 0 / .6); }
 .kpi .skeleton { background: rgb(255 255 255 / .15); }
 .kpi-go {
   margin-top: auto; align-self: flex-start; display: inline-flex; align-items: center; gap: .35rem; padding: .35rem .75rem; border-radius: 999px; font-size: .78rem; font-weight: 600;
