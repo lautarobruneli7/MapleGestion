@@ -1,7 +1,15 @@
-import { ArrowRight, BarChart3, Calculator, Eye, EyeOff, Factory, Loader2, Lock, Mail } from 'lucide-react';
-import { FormEvent, useState } from 'react';
+import { ArrowRight, Calculator, Eye, EyeOff, Factory, FileText, Loader2 } from 'lucide-react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useAuth } from '../auth';
+
+/** Mensajes del panel ilustrado; rotan solos y se pueden elegir con los puntos. */
+const SLIDES = [
+  { title: 'Bienvenido de nuevo.', text: 'Presupuestos, producción, stock y facturación en un solo lugar.', icon: FileText, tone: '' },
+  { title: 'Cotizá por costos.', text: 'Imposición, demasías y procesos calculados al instante.', icon: Calculator, tone: 'tone-pink' },
+  { title: 'Seguí cada trabajo.', text: 'Planificación y sesiones por máquina, en tiempo real.', icon: Factory, tone: 'tone-sky' },
+];
+const SLIDE_MS = 6000;
 
 export function Login() {
   const { user, login } = useAuth();
@@ -12,7 +20,14 @@ export function Login() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
+  const [slide, setSlide] = useState(0);
   const next = params.get('continue') ?? '/';
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const t = window.setTimeout(() => setSlide((s) => (s + 1) % SLIDES.length), SLIDE_MS);
+    return () => window.clearTimeout(t);
+  }, [slide]);
 
   if (user) return <Navigate to={next} replace />;
 
@@ -32,40 +47,39 @@ export function Login() {
 
   return (
     <main className="login">
-      <section className="login-art" aria-hidden>
-        <div className="mark big">G</div>
-        <h2>Toda la gráfica en un solo lugar.</h2>
-        <p>Presupuestos, producción, stock y facturación conectados en tiempo real.</p>
-        <ul>
-          <li><Calculator size={18} />Cotizador por costos con imposición y demasías</li>
-          <li><Factory size={18} />Planificación y sesiones de trabajo por máquina</li>
-          <li><BarChart3 size={18} />Estadísticas comerciales y comisiones</li>
-        </ul>
-      </section>
-      <section className="login-form">
-        <form onSubmit={submit} noValidate>
-          <div className="mark" aria-hidden>G</div>
-          <h1>Ingresá a Gestión</h1>
-          <p className="hint">Usá tu e-mail y contraseña de la empresa.</p>
-          <label htmlFor="email">E-mail</label>
-          <div className="field">
-            <Mail size={18} aria-hidden />
+      <div className="login-card">
+        <section className="login-art">
+          <span className="pill"><span className="mark" aria-hidden>G</span>Gestión</span>
+          <div className={`slide ${SLIDES[slide].tone}`} key={slide} aria-live="polite">
+            <span className="tile-icon" aria-hidden>{(() => { const Icon = SLIDES[slide].icon; return <Icon size={30} />; })()}</span>
+            <h2>{SLIDES[slide].title}</h2>
+            <p>{SLIDES[slide].text}</p>
+          </div>
+          <div className="dots" role="tablist" aria-label="Mensajes">
+            {SLIDES.map((s, i) => (
+              <button key={s.title} type="button" role="tab" aria-selected={i === slide} aria-label={`Mensaje ${i + 1}`} className={i === slide ? 'on' : ''} onClick={() => setSlide(i)} />
+            ))}
+          </div>
+        </section>
+        <section className="login-form">
+          <form onSubmit={submit} noValidate>
+            <h1>Ingresá a tu cuenta</h1>
+            <label htmlFor="email">E-mail</label>
             <input id="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-          </div>
-          <label htmlFor="password">Contraseña</label>
-          <div className="field">
-            <Lock size={18} aria-hidden />
-            <input id="password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-            <button type="button" className="icon-btn ghost" onClick={() => setShow(!show)} aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
-              {show ? <EyeOff size={18} /> : <Eye size={18} />}
+            <label htmlFor="password">Contraseña</label>
+            <div className="field">
+              <input id="password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <button type="button" className="icon-btn ghost" onClick={() => setShow(!show)} aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                {show ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
+            {error && <p className="error" role="alert">{error}</p>}
+            <button className="primary-lg" disabled={busy || !email || !password}>
+              {busy ? <><Loader2 size={18} className="spin" aria-hidden />Ingresando…</> : <>Ingresar<ArrowRight size={18} aria-hidden /></>}
             </button>
-          </div>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button className="primary-lg" disabled={busy || !email || !password}>
-            {busy ? <><Loader2 size={18} className="spin" aria-hidden />Ingresando…</> : <>Ingresar<ArrowRight size={18} aria-hidden /></>}
-          </button>
-        </form>
-      </section>
+          </form>
+        </section>
+      </div>
     </main>
   );
 }
